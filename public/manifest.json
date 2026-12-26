@@ -1,0 +1,10 @@
+{
+  "name": "فروشگاه لوازم قنادی گسترش پلاستیک",
+  "short_name": "گسترش پلاستیک",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#D97218",
+  "lang": "fa",
+  "dir": "rtl"
+}
