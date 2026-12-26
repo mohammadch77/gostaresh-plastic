@@ -1,0 +1,19 @@
+[Unit]
+Description=Gostaresh Plastic Confectionery E-Commerce & Admin BI (Next.js Standalone)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/gostaresh-plastic
+EnvironmentFile=/opt/gostaresh-plastic/.env
+Environment=NODE_ENV=production
+Environment=PORT=18510
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node /opt/gostaresh-plastic/.next/standalone/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
