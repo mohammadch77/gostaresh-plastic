@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "VazirmatnFD";
+  src: url("/fonts/Vazirmatn-FD-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VazirmatnFD";
+  src: url("/fonts/Vazirmatn-FD-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VazirmatnFD";
+  src: url("/fonts/Vazirmatn-FD-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VazirmatnFD";
+  src: url("/fonts/Vazirmatn-FD-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VazirmatnFD";
+  src: url("/fonts/Vazirmatn-FD-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Confectionery Brand Tokens on Digikala Neutral Chassis */
+  --brand-primary: #D97218;
+  --brand-primary-dark: #B85B0B;
+  --brand-primary-soft: #FFF4E8;
+  --brand-cocoa: #3B1D0E;
+  --brand-fresh: #0D9488;
+  --brand-fresh-soft: #E6FFFA;
+  --brand-pro: #7C3AED;
+  --brand-pro-soft: #F3E8FF;
+}
+
+body {
+  font-family: "VazirmatnFD", "Tahoma", sans-serif;
+  background-color: #FFFFFF;
+  color: #23254E;
+  overflow-x: hidden;
+}
+
+/* Scrollbar polish */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}
