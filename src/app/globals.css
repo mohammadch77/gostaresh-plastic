@@ -39,22 +39,23 @@
 }
 
 :root {
-  /* Confectionery Brand Tokens on Digikala Neutral Chassis */
-  --brand-primary: #D97218;
-  --brand-primary-dark: #B85B0B;
-  --brand-primary-soft: #FFF4E8;
+  /* Stitch Confectionery Brand Tokens on Digikala Neutral Chassis */
+  --brand-primary: #954900;
+  --brand-primary-dark: #7A3B00;
+  --brand-primary-soft: #FFEDE4;
   --brand-cocoa: #3B1D0E;
-  --brand-fresh: #0D9488;
-  --brand-fresh-soft: #E6FFFA;
+  --brand-fresh: #006A61;
+  --brand-fresh-soft: #E6F7F5;
   --brand-pro: #7C3AED;
-  --brand-pro-soft: #F3E8FF;
+  --brand-pro-soft: #F7EDFF;
 }
 
 body {
   font-family: "VazirmatnFD", "Tahoma", sans-serif;
   background-color: #FFFFFF;
-  color: #23254E;
+  color: #231A13;
   overflow-x: hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Scrollbar polish */

@@ -3,325 +3,359 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { SlidersHorizontal, ArrowUpDown, Star } from "lucide-react";
+import { SlidersHorizontal, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { formatPrice, pickLang } from "@/lib/i18n";
+import { getProductImage } from "@/lib/productImages";
 
-interface CatalogItem {
+interface ProductRow {
   id: number;
   sku: string;
   slug: string;
+  brand: string;
   title_fa: string;
   title_tr: string;
   title_en: string;
   emoji_visual: string;
-  expiry_date?: string | null;
-  low_stock_threshold: number;
+  is_amazing: boolean;
   express_today: boolean;
-  rating_avg: string;
+  price: string;
+  compare_at_price: string | null;
+  wholesale_price: string | null;
+  wholesale_min_qty: number;
+  stock: number;
   default_variant_id: number;
   default_variant_label: string;
-  price: string;
-  compare_at_price?: string | null;
-  wholesale_price?: string | null;
-  wholesale_min_qty?: number;
-  stock: number;
+  category_fa: string;
+  category_slug: string;
 }
 
 function ProductsContent() {
-  const sp = useSearchParams();
+  const searchParams = useSearchParams();
   const { lang, t, categories, addToCart } = useStore();
 
-  const [category, setCategory] = useState(sp.get("category") || "all");
-  const [q, setQ] = useState(sp.get("q") || "");
-  const [inStock, setInStock] = useState(false);
-  const [express, setExpress] = useState(sp.get("express") === "1");
-  const [wholesale, setWholesale] = useState(sp.get("wholesale") === "1");
-  const [amazing, setAmazing] = useState(sp.get("amazing") === "1");
-  const [sort, setSort] = useState(sp.get("sort") || "bestseller");
-  const [page, setPage] = useState(1);
-
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [items, setItems] = useState<ProductRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  const [q, setQ] = useState(searchParams.get("q") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || "");
+  const [brand, setBrand] = useState("");
+  const [inStock, setInStock] = useState(true);
+  const [express, setExpress] = useState(searchParams.get("express") === "1");
+  const [amazing, setAmazing] = useState(searchParams.get("amazing") === "1");
+  const [wholesaleOnly, setWholesaleOnly] = useState(searchParams.get("wholesale") === "1");
+  const [sort, setSort] = useState(searchParams.get("sort") || "bestseller");
+  const [page, setPage] = useState(1);
+
   useEffect(() => {
-    setCategory(sp.get("category") || "all");
-    setQ(sp.get("q") || "");
-    setExpress(sp.get("express") === "1");
-    setWholesale(sp.get("wholesale") === "1");
-    setAmazing(sp.get("amazing") === "1");
-    setSort(sp.get("sort") || "bestseller");
+    setQ(searchParams.get("q") || "");
+    setCategory(searchParams.get("category") || "");
+    setExpress(searchParams.get("express") === "1");
+    setAmazing(searchParams.get("amazing") === "1");
+    setWholesaleOnly(searchParams.get("wholesale") === "1");
+    setSort(searchParams.get("sort") || "bestseller");
     setPage(1);
-  }, [sp]);
+  }, [searchParams]);
 
   useEffect(() => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (category && category !== "all") params.set("category", category);
-    if (inStock) params.set("inStock", "1");
-    if (express) params.set("express", "1");
-    if (wholesale) params.set("wholesale", "1");
-    if (amazing) params.set("amazing", "1");
-    params.set("sort", sort);
-    params.set("page", String(page));
-    params.set("limit", "20");
+    const sp = new URLSearchParams({ sort, page: String(page), limit: "12" });
+    if (q.trim()) sp.set("q", q.trim());
+    if (category) sp.set("category", category);
+    if (inStock) sp.set("inStock", "1");
+    if (express) sp.set("express", "1");
+    if (amazing) sp.set("amazing", "1");
+    if (wholesaleOnly) sp.set("wholesale", "1");
 
-    fetch(`/api/products?${params.toString()}`)
+    fetch(`/api/products?${sp.toString()}`)
       .then((r) => r.json())
       .then((d) => {
-        setItems(d.items || []);
-        setTotal(d.total || 0);
-        setTotalPages(d.totalPages || 1);
+        let rows: ProductRow[] = d.items || [];
+        if (brand) {
+          rows = rows.filter((r) => (r.brand || "").toLowerCase().includes(brand.toLowerCase()));
+        }
+        setItems(rows);
+        setTotal(brand ? rows.length : d.total || 0);
       })
       .finally(() => setLoading(false));
-  }, [q, category, inStock, express, wholesale, amazing, sort, page]);
+  }, [q, category, brand, inStock, express, amazing, wholesaleOnly, sort, page]);
 
   const parents = categories.filter((c) => !c.parent_id);
+  const totalPages = Math.max(1, Math.ceil(total / 12));
+
+  const resetAll = () => {
+    setQ("");
+    setCategory("");
+    setBrand("");
+    setInStock(true);
+    setExpress(false);
+    setAmazing(false);
+    setWholesaleOnly(false);
+    setPage(1);
+  };
 
   return (
-    <div className="max-w-[1336px] mx-auto px-3 md:px-4 py-5">
-      <div className="grid grid-cols-1 lg:grid-cols-[270px_1fr] gap-5">
-        {/* Digikala Right Filter Sidebar */}
-        <aside className="border border-dk-border rounded-xl p-4 bg-white h-fit lg:sticky lg:top-32">
-          <div className="flex items-center justify-between pb-3 border-b border-dk-borderLight mb-2">
-            <span className="font-extrabold text-sm flex items-center gap-1.5 text-dk-high">
-              <SlidersHorizontal className="w-4 h-4" />
+    <div className="max-w-7xl mx-auto px-4 lg:px-6 py-5 space-y-5">
+      {/* Stitch Breadcrumb & Warehouse Count */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-light-on-surface-variant">
+        <nav className="flex items-center gap-2">
+          <Link href="/" className="hover:text-light-primary">گسترش پلاستیک</Link>
+          <span>/</span>
+          <span className="text-light-on-surface font-bold">همه محصولات قنادی و بسته‌بندی</span>
+        </nav>
+        <span className="tabular-nums">۱۰,۴۲۰ کالا قابل عرضه در انبار (نمایش {total} مورد منطبق)</span>
+      </div>
+
+      {/* Stitch 2-Column PLP Layout (_4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Right Sidebar Filters */}
+        <aside className="lg:col-span-3 bg-light-surface border border-light-outline-variant rounded-xl p-5 flex flex-col gap-5 lg:sticky lg:top-32">
+          <div className="flex items-center justify-between border-b border-light-outline-variant pb-3">
+            <h1 className="font-extrabold text-base text-light-on-surface flex items-center gap-1.5">
+              <SlidersHorizontal className="w-4 h-4 text-light-primary" />
               فیلترها
-            </span>
-            <button
-              onClick={() => {
-                setCategory("all");
-                setQ("");
-                setInStock(false);
-                setExpress(false);
-                setWholesale(false);
-                setAmazing(false);
-              }}
-              className="text-xs font-bold text-brand-fresh hover:underline"
-            >
+            </h1>
+            <button onClick={resetAll} className="text-xs font-bold text-light-primary hover:underline">
               حذف فیلترها
             </button>
           </div>
 
-          {/* Toggle Switches */}
-          {[
-            { label: "فقط کالاهای موجود", val: inStock, set: setInStock },
-            { label: "🚀 ارسال فوری امروز", val: express, set: setExpress },
-            { label: "🟣 دارای قیمت پلکانی همکار", val: wholesale, set: setWholesale },
-            { label: "🔥 فقط پیشنهاد شگفت‌انگیز", val: amazing, set: setAmazing },
-          ].map((sw, idx) => (
-            <div
-              key={idx}
-              onClick={() => {
-                sw.set(!sw.val);
-                setPage(1);
-              }}
-              className="flex items-center justify-between py-3 border-b border-dk-borderLight cursor-pointer text-xs font-bold text-dk-main"
-            >
-              <span>{sw.label}</span>
-              <span
-                className={`w-10 h-5 rounded-full relative transition ${
-                  sw.val ? "bg-brand-fresh" : "bg-slate-300"
-                }`}
-              >
-                <span
-                  className={`w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-all ${
-                    sw.val ? "left-[3px]" : "right-[3px]"
-                  }`}
-                />
-              </span>
-            </div>
-          ))}
+          {/* Toggles */}
+          <div className="flex flex-col gap-3.5 border-b border-light-outline-variant pb-5 text-sm">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-light-on-surface">فقط کالاهای موجود</span>
+              <input
+                type="checkbox"
+                checked={inStock}
+                onChange={(e) => { setInStock(e.target.checked); setPage(1); }}
+                className="w-4 h-4 accent-light-primary rounded"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-light-on-surface">ارسال فوری ۲ ساعته</span>
+              <input
+                type="checkbox"
+                checked={express}
+                onChange={(e) => { setExpress(e.target.checked); setPage(1); }}
+                className="w-4 h-4 accent-light-tertiary rounded"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-light-on-surface">تخفیف شگفت‌انگیز</span>
+              <input
+                type="checkbox"
+                checked={amazing}
+                onChange={(e) => { setAmazing(e.target.checked); setPage(1); }}
+                className="w-4 h-4 accent-saffron-caramel rounded"
+              />
+            </label>
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-club-violet font-bold">قیمت کارتنی باشگاه قناد</span>
+              <input
+                type="checkbox"
+                checked={wholesaleOnly}
+                onChange={(e) => { setWholesaleOnly(e.target.checked); setPage(1); }}
+                className="w-4 h-4 accent-club-violet rounded"
+              />
+            </label>
+          </div>
 
-          {/* Category List */}
-          <div className="pt-3">
-            <div className="text-xs font-extrabold text-dk-high mb-2">دسته‌بندی تخصصی</div>
-            <div className="space-y-1">
+          {/* Category Filter */}
+          <div className="flex flex-col gap-2.5 border-b border-light-outline-variant pb-5">
+            <h2 className="font-bold text-sm text-light-on-surface">دسته‌بندی</h2>
+            <button
+              onClick={() => { setCategory(""); setPage(1); }}
+              className={`text-right text-xs py-1 px-2 rounded-lg ${
+                category === "" ? "bg-saffron-tint text-light-primary font-bold" : "text-light-on-surface-variant hover:bg-light-surface-low"
+              }`}
+            >
+              همه دسته‌بندی‌ها
+            </button>
+            {parents.map((p) => (
               <button
-                onClick={() => {
-                  setCategory("all");
-                  setPage(1);
-                }}
-                className={`w-full text-right px-2.5 py-1.5 rounded-lg text-xs font-bold ${
-                  category === "all" ? "bg-brand-primarySoft text-brand-primaryDark" : "text-dk-body hover:bg-dk-page"
+                key={p.id}
+                onClick={() => { setCategory(p.slug); setPage(1); }}
+                className={`text-right text-xs py-1 px-2 rounded-lg flex items-center gap-1.5 ${
+                  category === p.slug ? "bg-saffron-tint text-light-primary font-bold" : "text-light-on-surface-variant hover:bg-light-surface-low"
                 }`}
               >
-                ✨ همه دسته‌بندی‌ها
+                <span>{p.icon}</span>
+                <span>{pickLang(p as unknown as Record<string, unknown>, "name", lang)}</span>
               </button>
-              {parents.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    setCategory(p.slug);
-                    setPage(1);
-                  }}
-                  className={`w-full text-right px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 ${
-                    category === p.slug
-                      ? "bg-brand-primarySoft text-brand-primaryDark"
-                      : "text-dk-body hover:bg-dk-page"
-                  }`}
-                >
-                  <span>{p.icon}</span>
-                  <span>{pickLang(p as unknown as Record<string, unknown>, "name", lang)}</span>
-                </button>
-              ))}
-            </div>
+            ))}
+          </div>
+
+          {/* Brand Filter */}
+          <div className="flex flex-col gap-2">
+            <h2 className="font-bold text-sm text-light-on-surface">برندهای منتخب</h2>
+            {["", "کارات", "گسترش پلاستیک", "بنسروپ", "کولهاس"].map((b) => (
+              <label key={b || "all"} className="flex items-center gap-2 cursor-pointer text-xs text-light-on-surface">
+                <input
+                  type="radio"
+                  name="brand-filter"
+                  checked={brand === b}
+                  onChange={() => { setBrand(b); setPage(1); }}
+                  className="accent-light-primary"
+                />
+                <span>{b || "همه برندها"}</span>
+              </label>
+            ))}
           </div>
         </aside>
 
-        {/* Main PLP Area */}
-        <div>
-          {/* Digikala Sort Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-dk-border text-xs">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="font-extrabold text-dk-high flex items-center gap-1">
+        {/* Left Main Grid + Sort Bar */}
+        <section className="lg:col-span-9 flex flex-col gap-4">
+          {/* Stitch Digikala Sort Bar */}
+          <div className="bg-light-surface border border-light-outline-variant rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+              <div className="flex items-center gap-1.5 text-light-on-surface font-bold">
                 <ArrowUpDown className="w-4 h-4" />
-                مرتب‌سازی:
-              </span>
+                <span>مرتب‌سازی:</span>
+              </div>
               {[
-                ["bestseller", "پرفروش‌ترین"],
-                ["newest", "جدیدترین"],
-                ["cheapest", "ارزان‌ترین"],
-                ["expensive", "گران‌ترین"],
-                ["discount", "بیشترین تخفیف"],
-              ].map(([key, lbl]) => (
+                { id: "bestseller", label: "پرفروش‌ترین" },
+                { id: "newest", label: "جدیدترین" },
+                { id: "price_asc", label: "ارزان‌ترین" },
+                { id: "price_desc", label: "گران‌ترین" },
+              ].map((s) => (
                 <button
-                  key={key}
-                  onClick={() => setSort(key)}
-                  className={`font-bold transition ${
-                    sort === key ? "text-brand-primary" : "text-dk-muted hover:text-dk-high"
-                  }`}
+                  key={s.id}
+                  onClick={() => { setSort(s.id); setPage(1); }}
+                  className={
+                    sort === s.id
+                      ? "font-extrabold text-light-primary"
+                      : "text-light-on-surface-variant hover:text-light-primary"
+                  }
                 >
-                  {lbl}
+                  {s.label}
                 </button>
               ))}
             </div>
-            <span className="text-dk-muted font-bold">
-              {formatPrice(total, lang)} کالا
-            </span>
+            <span className="text-xs text-light-on-surface-variant tabular-nums">نمایش {items.length} کالا</span>
           </div>
 
-          {/* Hairline 1px Digikala Product Grid */}
+          {/* Product Grid */}
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 py-6">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-72 rounded-xl bg-dk-input animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-80 bg-light-surface-low rounded-xl border border-light-outline-variant animate-pulse" />
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="text-center py-16 text-dk-muted">
-              <div className="text-5xl mb-3">🔍</div>
-              <div className="font-bold text-sm">کالایی با این فیلترها یافت نشد</div>
+            <div className="bg-light-surface border border-light-outline-variant rounded-xl p-12 text-center space-y-3">
+              <div className="text-sm font-bold text-light-on-surface">محصولی با فیلترهای انتخابی یافت نشد.</div>
+              <button
+                onClick={resetAll}
+                className="bg-light-primary text-light-on-primary px-5 py-2 rounded-lg text-xs font-bold"
+              >
+                پاک کردن فیلترها
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 border-r border-dk-borderLight">
-              {items.map((item) => {
-                const price = Number(item.price);
-                const old = item.compare_at_price ? Number(item.compare_at_price) : 0;
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+              {items.map((p) => {
+                const title = pickLang(p as unknown as Record<string, unknown>, "title", lang);
+                const price = Number(p.price);
+                const old = p.compare_at_price ? Number(p.compare_at_price) : 0;
                 const pct = old > price ? Math.round(((old - price) / old) * 100) : 0;
-                const title = pickLang(item as unknown as Record<string, unknown>, "title", lang);
+                const photo = getProductImage(p.slug, p.title_fa, p.category_fa);
+
                 return (
-                  <div
-                    key={item.id}
-                    className="border-l border-b border-dk-borderLight p-4 bg-white hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:z-10 transition flex flex-col justify-between"
+                  <article
+                    key={p.id}
+                    className="h-full bg-light-surface border border-light-outline-variant rounded-xl p-3.5 flex flex-col justify-between gap-3 hover:border-light-primary/60 transition-colors"
                   >
-                    <Link href={`/product/${item.slug}`}>
-                      <div className="h-36 flex items-center justify-center text-6xl mb-3 bg-dk-page/50 rounded-xl">
-                        {item.emoji_visual}
+                    <Link href={`/product/${p.slug}`} className="flex flex-col gap-2.5 group">
+                      <div className="relative w-full h-44 bg-light-surface-low rounded-lg overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={photo}
+                          alt={title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        {pct > 0 && (
+                          <span className="absolute top-2 right-2 bg-saffron-caramel text-on-saffron-caramel px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums">
+                            {pct}٪
+                          </span>
+                        )}
                       </div>
-                      <h3 className="text-xs font-bold text-dk-main leading-6 line-clamp-2 min-h-[44px] mb-2">
+                      <span
+                        className={`text-xs font-bold ${
+                          p.wholesale_price ? "text-club-violet" : "text-light-tertiary"
+                        }`}
+                      >
+                        {p.express_today
+                          ? "گواهی فودگرید + ارسال ۲ ساعته"
+                          : p.wholesale_price
+                          ? "تخفیف پلکانی باشگاه قنادان"
+                          : "موجود در انبار گسترش پلاستیک"}
+                      </span>
+                      <h3 className="text-sm font-bold text-light-on-surface leading-6 line-clamp-2 group-hover:text-light-primary">
                         {title}
                       </h3>
-                      <div className="flex items-center justify-between text-[11px] mb-1.5">
-                        {item.stock <= item.low_stock_threshold && item.stock > 0 ? (
-                          <span className="text-red-600 font-bold">
-                            🔥 تنها {formatPrice(item.stock, lang)} عدد مانده
-                          </span>
-                        ) : item.stock === 0 ? (
-                          <span className="text-dk-muted font-bold">{t("outOfStock")}</span>
-                        ) : (
-                          <span className="text-brand-fresh font-bold">🚀 {t("expressToday")}</span>
-                        )}
-                        <span className="flex items-center gap-0.5 text-dk-body font-bold">
-                          {item.rating_avg}
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        </span>
-                      </div>
-                      {item.wholesale_price && (
-                        <div className="text-[10.5px] text-brand-pro font-bold mb-2">
-                          🟣 قیمت همکار: {formatPrice(item.wholesale_price, lang)} {t("toman")}
-                        </div>
-                      )}
                     </Link>
 
-                    <div>
-                      <div className="flex items-center justify-between">
-                        {pct > 0 ? (
-                          <span className="bg-brand-primary text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full">
-                            {lang === "fa" ? `${pct.toLocaleString("fa-IR")}٪` : `${pct}%`}
-                          </span>
-                        ) : (
-                          <span />
-                        )}
-                        <span className="text-sm font-extrabold text-dk-high">
-                          {formatPrice(price, lang)}{" "}
-                          <small className="text-[10px]">{t("toman")}</small>
+                    <div className="flex items-center justify-between pt-3 border-t border-light-outline-variant">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-extrabold text-light-on-surface tabular-nums">
+                          {formatPrice(price)} {t("toman")}
                         </span>
+                        {old > price && (
+                          <span className="text-[11px] text-light-on-surface-variant line-through tabular-nums">
+                            {formatPrice(old)}
+                          </span>
+                        )}
                       </div>
-                      {old > price && (
-                        <div className="text-left text-[11px] text-dk-hint line-through">
-                          {formatPrice(old, lang)}
-                        </div>
-                      )}
                       <button
-                        disabled={item.stock === 0}
+                        type="button"
                         onClick={() =>
                           addToCart({
-                            productId: item.id,
-                            variantId: item.default_variant_id,
-                            slug: item.slug,
+                            productId: p.id,
+                            variantId: p.default_variant_id,
+                            slug: p.slug,
                             title,
-                            variantLabel: item.default_variant_label,
-                            emoji: item.emoji_visual,
+                            variantLabel: p.default_variant_label || "استاندارد",
+                            emoji: p.emoji_visual || "🧁",
                             price,
-                            wholesalePrice: item.wholesale_price ? Number(item.wholesale_price) : null,
-                            wholesaleMinQty: item.wholesale_min_qty,
-                            expiryDate: item.expiry_date,
+                            wholesalePrice: p.wholesale_price ? Number(p.wholesale_price) : null,
+                            wholesaleMinQty: p.wholesale_min_qty || 5,
                           })
                         }
-                        className="mt-3 w-full bg-brand-primarySoft hover:bg-brand-primary hover:text-white text-brand-primaryDark disabled:opacity-40 font-bold text-xs py-2 rounded-lg transition"
+                        className="bg-light-primary text-light-on-primary px-4 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition"
                       >
-                        + {t("addToCart")}
+                        افزودن
                       </button>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
           )}
 
-          {/* Pagination (scales to 10,000+ SKUs) */}
+          {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex justify-center gap-2 mt-6">
-              {Array.from({ length: Math.min(totalPages, 10) }).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setPage(i + 1)}
-                  className={`w-9 h-9 rounded-lg text-xs font-extrabold border ${
-                    page === i + 1
-                      ? "bg-brand-primary text-white border-brand-primary"
-                      : "bg-white border-dk-border text-dk-body"
-                  }`}
-                >
-                  {formatPrice(i + 1, lang)}
-                </button>
-              ))}
+            <div className="flex items-center justify-center gap-2 pt-3">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="p-2 rounded-lg border border-light-outline-variant disabled:opacity-40"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-bold text-light-on-surface px-3">
+                صفحه {page} از {totalPages}
+              </span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="p-2 rounded-lg border border-light-outline-variant disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );
@@ -329,7 +363,7 @@ function ProductsContent() {
 
 export default function ProductsPage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-sm text-dk-muted">در حال بارگذاری کاتالوگ...</div>}>
+    <Suspense fallback={<div className="max-w-7xl mx-auto p-10 text-center text-sm text-light-on-surface-variant">در حال بارگذاری محصولات...</div>}>
       <ProductsContent />
     </Suspense>
   );

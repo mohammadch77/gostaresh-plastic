@@ -19,9 +19,13 @@ import {
   ShieldCheck,
   Home,
   LayoutGrid,
+  Truck,
+  Percent,
+  Store,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { formatPrice, Lang, pickLang, TIER_META } from "@/lib/i18n";
+import { getProductImage } from "@/lib/productImages";
 
 interface QuickSearchItem {
   id: number;
@@ -51,538 +55,594 @@ export function DigikalaHeader() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const [megaOpen, setMegaOpen] = useState(false);
-  const [activeParentId, setActiveParentId] = useState<number | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchQ, setSearchQ] = useState("");
   const [searchResults, setSearchResults] = useState<QuickSearchItem[]>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [megaOpen, setMegaOpen] = useState(false);
 
-  // OTP Modal state
+  // Stitch OTP Login Modal State (Retail vs B2B Confectionery)
+  const [authMode, setAuthMode] = useState<"retail" | "b2b">("retail");
   const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
-  const [phone, setPhone] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [demoCodeHint, setDemoCodeHint] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
+  const [nameInput, setNameInput] = useState("");
+  const [codeInput, setCodeInput] = useState("");
+  const [demoCode, setDemoCode] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
-  const [otpError, setOtpError] = useState("");
-
-  const parents = categories.filter((c) => !c.parent_id);
-  const currentParentId = activeParentId || parents[0]?.id || null;
-  const subCats = categories.filter((c) => c.parent_id === currentParentId);
+  const [otpErr, setOtpErr] = useState("");
 
   useEffect(() => {
-    const q = searchTerm.trim();
+    const q = searchQ.trim();
     if (q.length < 2) {
       setSearchResults([]);
       return;
     }
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/products?q=${encodeURIComponent(q)}&limit=6`);
-        const data = await res.json();
-        setSearchResults(data.items || []);
-        setSearchOpen(true);
-      } catch {}
+    const timer = setTimeout(() => {
+      fetch(`/api/products?q=${encodeURIComponent(q)}&limit=6`)
+        .then((r) => r.json())
+        .then((d) => setSearchResults(d.items || []))
+        .catch(() => {});
     }, 220);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchQ]);
 
-  if (pathname?.startsWith("/admin")) {
-    return null;
-  }
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/login")) return null;
 
-  async function handleRequestOtp(e: React.FormEvent) {
+  const parents = categories.filter((c) => !c.parent_id);
+  const primaryPhone = company?.phones?.[0] || "021-55678900";
+  const announcement = company
+    ? pickLang(company as unknown as Record<string, unknown>, "announcement", lang)
+    : "ارسال فوری ۲ ساعته در تهران و کرج برای سفارش‌های بالای ۲ میلیون تومان";
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setOtpError("");
+    setSearchFocused(false);
+    router.push(`/products${searchQ.trim() ? `?q=${encodeURIComponent(searchQ.trim())}` : ""}`);
+  };
+
+  const handleRequestOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpErr("");
     setOtpLoading(true);
     try {
       const r = await fetch("/api/auth/otp/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone: phoneInput }),
       });
       const d = await r.json();
       if (!r.ok) {
-        setOtpError(d.error || "خطا در ارسال کد");
+        setOtpErr(d.error || "خطا در ارسال کد");
       } else {
+        setDemoCode(d.demoCode || "");
         setOtpStep("code");
-        if (d.demoCode) setDemoCodeHint(d.demoCode);
       }
     } catch {
-      setOtpError("خطای ارتباط با سرور");
+      setOtpErr("خطا در ارتباط با سرور");
     } finally {
       setOtpLoading(false);
     }
-  }
+  };
 
-  async function handleVerifyOtp(e: React.FormEvent) {
+  const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    setOtpError("");
+    setOtpErr("");
     setOtpLoading(true);
     try {
       const r = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, code: otpCode, fullName }),
+        body: JSON.stringify({ phone: phoneInput, code: codeInput, fullName: nameInput }),
       });
       const d = await r.json();
       if (!r.ok) {
-        setOtpError(d.error || "کد اشتباه است");
+        setOtpErr(d.error || "کد نامعتبر است");
       } else {
         await refreshUser();
         setLoginOpen(false);
         setOtpStep("phone");
-        setOtpCode("");
-        setDemoCodeHint("");
-        showToast(`خوش آمدید ${d.user?.full_name || ""}!`);
+        setCodeInput("");
+        showToast(`خوش آمدید ${d.user?.full_name || ""}`);
       }
     } catch {
-      setOtpError("خطای ارتباط با سرور");
+      setOtpErr("خطا در تایید کد");
     } finally {
       setOtpLoading(false);
     }
-  }
+  };
 
-  const announcement =
-    (company && (company[`announcement_${lang}` as keyof typeof company] as string)) ||
-    "جشنواره تامین لوازم قنادی گسترش پلاستیک | ارسال فوری ۲ ساعته شهری | تا ۱۵٪ تخفیف پلکانی خرید کارتنی";
-
-  const phones = company?.phones || ["021-55667788", "09123456789"];
+  const tierInfo = user ? TIER_META[user.customer_tier] || TIER_META.home : null;
 
   return (
     <>
-      {/* Top Announcement + Direct Company Phone Strip */}
-      <div className="no-print bg-gradient-to-l from-[#3B1D0E] via-[#663114] to-[#B85B0B] text-white text-[11px] md:text-xs py-1.5 px-3">
-        <div className="max-w-[1336px] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <span className="font-semibold truncate">{announcement}</span>
-          <div className="flex items-center gap-3 shrink-0">
-            {phones.slice(0, 2).map((ph) => (
-              <a
-                key={ph}
-                href={`tel:${ph.replace(/[^0-9+]/g, "")}`}
-                className="flex items-center gap-1 bg-white/15 hover:bg-white/25 px-2.5 py-0.5 rounded-full font-bold transition"
-                dir="ltr"
-              >
-                <Phone className="w-3 h-3" />
-                <span>{ph}</span>
-              </a>
-            ))}
+      {/* Stitch Top Announcement Bar (Espresso Chocolate #3B1D0E) */}
+      <div className="no-print bg-espresso-chocolate text-on-espresso-chocolate text-xs">
+        <div className="max-w-7xl mx-auto px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Truck className="w-4 h-4 text-saffron-caramel shrink-0" />
+            <span className="font-semibold truncate">{announcement}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 md:gap-4 shrink-0">
+            <a
+              href={`tel:${primaryPhone.replace(/[^0-9+]/g, "")}`}
+              className="inline-flex items-center gap-1.5 font-semibold hover:underline tabular-nums"
+              dir="ltr"
+            >
+              <Phone className="w-3.5 h-3.5 text-saffron-caramel" />
+              <span>{primaryPhone}</span>
+            </a>
+
+            <Link
+              href="/wholesale"
+              className="hidden sm:inline-flex items-center gap-1 bg-club-violet text-on-club-violet px-3 py-0.5 rounded-full font-bold text-[11px] hover:opacity-95"
+            >
+              باشگاه قنادان فعال است
+            </Link>
+
+            {/* Bilingual / Trilingual Switcher */}
+            <div className="flex items-center gap-1 bg-white/10 rounded-md px-1.5 py-0.5">
+              <Globe className="w-3 h-3 text-saffron-caramel" />
+              {(["fa", "tr", "en"] as Lang[]).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLang(l)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
+                    lang === l ? "bg-saffron-caramel text-on-saffron-caramel" : "text-white/80 hover:text-white"
+                  }`}
+                >
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
+            <Link
+              href="/admin"
+              className="hidden md:inline-flex items-center gap-1 text-[11px] text-white/85 hover:text-white border border-white/20 rounded-md px-2 py-0.5"
+            >
+              <ShieldCheck className="w-3 h-3 text-saffron-caramel" />
+              <span>{t("adminPanel")}</span>
+            </Link>
           </div>
         </div>
       </div>
 
-      {/* Digikala Exact Dual-Row Sticky Header */}
-      <header className="no-print sticky top-0 z-50 bg-white border-b border-dk-border shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        {/* Row 1: Logo + Search + Lang + Auth + Cart */}
-        <div className="max-w-[1336px] mx-auto px-3 md:px-4 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 md:gap-5 flex-1 min-w-0">
-            <Link href="/" className="flex items-center gap-2 shrink-0">
-              <span className="bg-brand-primary text-white font-extrabold text-sm md:text-base px-2.5 py-1 rounded-lg">
+      {/* Stitch Sticky Dual-Row Digikala Header */}
+      <header className="no-print sticky top-0 z-40 bg-light-surface border-b border-light-outline-variant shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        {/* Tier 1: Brand + Search + Auth + Cart */}
+        <div className="max-w-7xl mx-auto px-4 lg:px-6 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 lg:gap-5 flex-1 min-w-0">
+            {/* Stitch Brand Mark */}
+            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
+              <div className="w-10 h-10 rounded-lg bg-saffron-caramel text-on-saffron-caramel flex items-center justify-center font-extrabold text-base tracking-tight">
                 GP
-              </span>
-              <span className="font-extrabold text-base md:text-xl text-brand-primary tracking-tight">
-                {t("brand")}
-              </span>
+              </div>
+              <div className="flex flex-col leading-tight">
+                <span className="font-extrabold text-[15px] text-light-on-surface group-hover:text-light-primary transition-colors">
+                  {t("brand")}
+                </span>
+                <span className="text-[11px] text-light-on-surface-variant hidden sm:inline">
+                  سوپرمارکت آنلاین قنادی و بسته‌بندی
+                </span>
+              </div>
             </Link>
 
-            {/* Digikala #F0F0F1 Search Box */}
-            <div className="relative flex-1 max-w-[580px]">
+            {/* Stitch Searchbar (#F0F0F1) with Live Instant Dropdown */}
+            <div className="relative flex-1 max-w-2xl">
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setSearchOpen(false);
-                  router.push(`/products?q=${encodeURIComponent(searchTerm)}`);
-                }}
-                className="flex items-center gap-2 bg-dk-input rounded-lg px-3 py-2 border border-transparent focus-within:border-brand-primary focus-within:bg-white transition"
+                onSubmit={handleSearchSubmit}
+                className="flex items-center bg-light-surface-container rounded-lg px-3 py-2 gap-2 border border-transparent focus-within:border-light-outline-variant focus-within:bg-light-surface transition-colors"
               >
-                <Search className="w-4 h-4 text-dk-muted shrink-0" />
+                <button type="submit" aria-label="جستجو" className="text-light-on-surface-variant flex items-center">
+                  <Search className="w-5 h-5" />
+                </button>
                 <input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
-                  placeholder={t("searchPlaceholder")}
-                  className="bg-transparent w-full outline-none text-xs md:text-sm text-dk-main placeholder:text-dk-muted"
+                  type="search"
+                  value={searchQ}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder="جستجو در میان ۱۰,۰۰۰+ کالا (شکلات کارات، ظرف جار، قالب سیلیکونی)..."
+                  className="w-full bg-transparent border-0 outline-none text-sm text-light-on-surface placeholder:text-light-on-surface-variant"
                 />
-                {searchTerm && (
+                {searchQ && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchTerm("");
-                      setSearchResults([]);
-                      setSearchOpen(false);
-                    }}
-                    className="text-dk-muted hover:text-dk-high"
+                    onClick={() => setSearchQ("")}
+                    className="text-light-outline hover:text-light-on-surface"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 )}
               </form>
 
-              {/* Live Instant Search Dropdown */}
-              {searchOpen && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-dk-border rounded-xl shadow-2xl z-50 overflow-hidden">
-                  <div className="px-3 py-2 bg-dk-page text-[11px] font-bold text-dk-muted flex justify-between">
-                    <span>نتایج جستجوی فوری</span>
-                    <button onClick={() => setSearchOpen(false)} className="text-brand-primary">
-                      بستن
-                    </button>
-                  </div>
-                  <div className="divide-y divide-dk-borderLight">
-                    {searchResults.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={`/product/${item.slug}`}
-                        onClick={() => setSearchOpen(false)}
-                        className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-dk-page transition"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-2xl shrink-0">{item.emoji_visual}</span>
-                          <span className="text-xs md:text-sm font-bold text-dk-main truncate">
-                            {pickLang(item as unknown as Record<string, unknown>, "title", lang)}
-                          </span>
-                        </div>
-                        <span className="text-xs font-extrabold text-brand-primaryDark shrink-0">
-                          {formatPrice(item.price, lang)} {t("toman")}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
+              {searchFocused && searchQ.trim().length >= 2 && (
+                <div className="absolute top-full mt-1.5 inset-x-0 bg-light-surface border border-light-outline-variant rounded-xl shadow-xl overflow-hidden z-50">
+                  {searchResults.length === 0 ? (
+                    <div className="p-4 text-xs text-light-on-surface-variant text-center">
+                      نتیجه‌ای یافت نشد — کلید Enter را بزنید
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-light-outline-variant">
+                      {searchResults.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={`/product/${item.slug}`}
+                          className="flex items-center gap-3 p-2.5 hover:bg-light-surface-low transition"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getProductImage(item.slug, item.title_fa)}
+                            alt={item.title_fa}
+                            className="w-11 h-11 rounded-lg object-cover border border-light-outline-variant shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-bold text-light-on-surface truncate">
+                              {pickLang(item as unknown as Record<string, unknown>, "title", lang)}
+                            </div>
+                            <div className="text-[11px] text-light-primary font-bold mt-0.5 tabular-nums">
+                              {formatPrice(item.price)} {t("toman")}
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Right/Left Actions: Bilingual Switcher + Auth + Cart */}
-          <div className="flex items-center gap-2 md:gap-3 shrink-0">
-            {/* Bilingual Switcher (FA / TR / EN) */}
-            <div className="hidden sm:flex items-center gap-1 bg-dk-input rounded-lg p-1 text-[11px] font-bold">
-              <Globe className="w-3.5 h-3.5 text-dk-muted mx-1" />
-              {(["fa", "tr", "en"] as Lang[]).map((l) => (
-                <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  className={`px-2 py-0.5 rounded-md transition ${
-                    lang === l ? "bg-white text-brand-primary shadow-sm" : "text-dk-muted hover:text-dk-high"
-                  }`}
-                >
-                  {l === "fa" ? "فارسی" : l === "tr" ? "TR" : "EN"}
-                </button>
-              ))}
-            </div>
-
-            {/* Auth Button */}
+          {/* Stitch Global Actions */}
+          <div className="flex items-center gap-2.5 shrink-0">
             {user ? (
               <Link
-                href={user.role === "customer" ? "/account" : "/admin"}
-                className="hidden md:flex items-center gap-1.5 border border-dk-border rounded-lg px-3 py-2 text-xs font-bold text-dk-high hover:bg-dk-page"
+                href="/account"
+                className="inline-flex items-center gap-2 bg-light-surface border border-light-outline-variant text-light-on-surface px-3 py-2 rounded-lg hover:bg-light-surface-container transition-colors text-xs font-bold"
               >
-                <User className="w-4 h-4 text-brand-primary" />
-                <span className="max-w-[110px] truncate">{user.full_name || user.phone}</span>
-                {user.role === "customer" && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-proSoft text-brand-pro">
-                    {TIER_META[user.customer_tier]?.fa.split(" ")[1] || "عضو"}
+                <Store className="w-4 h-4 text-club-violet" />
+                <span className="hidden sm:inline max-w-[110px] truncate">{user.full_name || user.phone}</span>
+                {tierInfo && (
+                  <span className="hidden lg:inline px-2 py-0.5 rounded-full text-[10px] bg-violet-tint text-club-violet font-bold">
+                    {lang === "fa" ? tierInfo.fa : tierInfo.en}
                   </span>
                 )}
               </Link>
             ) : (
               <button
                 onClick={() => setLoginOpen(true)}
-                className="hidden md:flex items-center gap-1.5 border border-dk-border rounded-lg px-3.5 py-2 text-xs font-bold text-dk-high hover:bg-dk-page transition"
+                className="inline-flex items-center justify-center gap-2 bg-light-surface border border-light-outline-variant text-light-on-surface px-3.5 py-2 rounded-lg hover:bg-light-surface-container transition-colors text-xs sm:text-sm font-bold"
               >
                 <LogIn className="w-4 h-4" />
-                <span>{t("loginRegister")}</span>
+                <span className="hidden sm:inline">{t("loginRegister")}</span>
               </button>
             )}
 
-            <span className="hidden md:inline-block w-px h-6 bg-dk-border" />
-
-            {/* Cart Button */}
             <Link
               href="/cart"
-              className="relative p-2 rounded-lg hover:bg-dk-page text-dk-high transition"
-              aria-label={t("cart")}
+              aria-label="سبد خرید"
+              className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors"
             >
               <ShoppingCart className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute -bottom-0.5 -right-0.5 bg-brand-primary text-white text-[10px] font-extrabold min-w-[18px] h-[18px] px-1 rounded-md flex items-center justify-center">
-                  {lang === "fa" ? cartCount.toLocaleString("fa-IR") : cartCount}
+                <span className="absolute -top-2 -left-2 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-saffron-caramel text-on-saffron-caramel text-[11px] font-extrabold tabular-nums">
+                  {cartCount}
                 </span>
               )}
             </Link>
           </div>
         </div>
 
-        {/* Row 2: Digikala MegaMenu Trigger + Quick Navigation + Express Pill */}
-        <div className="hidden md:block border-t border-dk-borderLight">
-          <div className="max-w-[1336px] mx-auto px-4 py-2 flex items-center justify-between text-xs">
-            <nav className="flex items-center gap-5">
-              <button
-                onClick={() => setMegaOpen((v) => !v)}
+        {/* Tier 2: Category MegaMenu & Quick Links */}
+        <nav
+          aria-label="منوی اصلی فروشگاه"
+          className="hidden md:block border-t border-light-outline-variant bg-light-surface"
+        >
+          <div className="max-w-7xl mx-auto px-4 lg:px-6 py-2 flex items-center justify-between gap-4 text-[13px]">
+            <div className="flex items-center gap-5">
+              {/* MegaMenu Trigger */}
+              <div
+                className="relative"
                 onMouseEnter={() => setMegaOpen(true)}
-                className="flex items-center gap-1.5 font-extrabold text-dk-high text-[13px] pl-4 border-l border-dk-border hover:text-brand-primary transition"
+                onMouseLeave={() => setMegaOpen(false)}
               >
-                <Menu className="w-4 h-4" />
-                <span>{t("categories")}</span>
-              </button>
+                <button
+                  onClick={() => setMegaOpen((v) => !v)}
+                  className="flex items-center gap-1.5 font-bold text-light-on-surface hover:text-light-primary transition-colors py-1"
+                >
+                  <Menu className="w-4 h-4" />
+                  <span>{t("categories")}</span>
+                </button>
+
+                {megaOpen && (
+                  <div className="absolute top-full right-0 w-[640px] max-w-[92vw] bg-light-surface border border-light-outline-variant rounded-xl shadow-xl p-5 grid grid-cols-2 lg:grid-cols-3 gap-4 z-50">
+                    {parents.map((p) => {
+                      const children = categories.filter((c) => c.parent_id === p.id);
+                      return (
+                        <div key={p.id} className="space-y-2">
+                          <Link
+                            href={`/products?category=${p.slug}`}
+                            onClick={() => setMegaOpen(false)}
+                            className="flex items-center gap-1.5 font-bold text-light-on-surface hover:text-light-primary text-xs pb-1.5 border-b border-light-outline-variant"
+                          >
+                            <span>{p.icon}</span>
+                            <span>{pickLang(p as unknown as Record<string, unknown>, "name", lang)}</span>
+                          </Link>
+                          <ul className="space-y-1.5">
+                            {children.map((ch) => (
+                              <li key={ch.id}>
+                                <Link
+                                  href={`/products?category=${ch.slug}`}
+                                  onClick={() => setMegaOpen(false)}
+                                  className="text-xs text-light-on-surface-variant hover:text-light-primary block"
+                                >
+                                  {pickLang(ch as unknown as Record<string, unknown>, "name", lang)}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <span className="h-4 w-px bg-light-outline-variant" />
 
               <Link
                 href="/products?amazing=1"
-                className="flex items-center gap-1 text-dk-muted hover:text-brand-primary font-semibold transition"
+                className="flex items-center gap-1 text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
               >
-                <Flame className="w-3.5 h-3.5 text-brand-primary" />
-                <span>{t("amazing")}</span>
+                <Percent className="w-4 h-4 text-saffron-caramel" />
+                <span>شگفت‌انگیزها</span>
               </Link>
+
               <Link
                 href="/products?sort=bestseller"
-                className="flex items-center gap-1 text-dk-muted hover:text-brand-primary font-semibold transition"
+                className="flex items-center gap-1 text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
               >
-                <Award className="w-3.5 h-3.5 text-brand-fresh" />
-                <span>{t("bestsellers")}</span>
+                <Flame className="w-4 h-4 text-light-tertiary" />
+                <span>پرفروش‌ترین‌ها</span>
               </Link>
+
               <Link
-                href="/products?wholesale=1"
-                className="flex items-center gap-1 text-brand-pro hover:opacity-80 font-bold transition"
+                href="/wholesale"
+                className={`flex items-center gap-1 font-bold transition-colors ${
+                  pathname === "/wholesale"
+                    ? "text-club-violet border-b-2 border-club-violet pb-0.5"
+                    : "text-club-violet hover:underline"
+                }`}
               >
-                <span>🟣 {t("proClub")}</span>
+                <Award className="w-4 h-4" />
+                <span>باشگاه قنادان (عمده)</span>
               </Link>
+
               <Link
                 href="/affiliate"
-                className="flex items-center gap-1 text-dk-muted hover:text-brand-primary font-semibold transition"
+                className="flex items-center gap-1 text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
               >
-                <Handshake className="w-3.5 h-3.5" />
-                <span>{t("affiliate")}</span>
+                <Handshake className="w-4 h-4 text-light-tertiary" />
+                <span>همکاری در فروش</span>
               </Link>
+
               <Link
                 href="/contact"
-                className="flex items-center gap-1 text-dk-muted hover:text-brand-primary font-semibold transition"
+                className="text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
               >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>{t("contactLocation")}</span>
+                تماس و نقشه نشان
               </Link>
-              <Link
-                href="/admin"
-                className="flex items-center gap-1 text-dk-body hover:text-brand-primary font-bold transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-brand-fresh" />
-                <span>{t("adminPanel")}</span>
-              </Link>
-            </nav>
+            </div>
 
             <Link
               href="/contact"
-              className="flex items-center gap-1.5 bg-brand-primarySoft text-brand-primaryDark px-3 py-1 rounded-full font-bold text-[11.5px]"
+              className="flex items-center gap-1 text-xs text-light-on-surface-variant hover:text-light-on-surface shrink-0"
             >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>{t("expressActive")}</span>
+              <MapPin className="w-4 h-4 text-light-primary" />
+              <span>ارسال به تهران، منطقه ۱۲ (بازار)</span>
             </Link>
           </div>
-        </div>
-
-        {/* Interactive Digikala Multi-Column MegaMenu Dropdown */}
-        {megaOpen && (
-          <div
-            onMouseLeave={() => setMegaOpen(false)}
-            className="hidden md:block absolute top-full left-0 right-0 bg-white border-b border-dk-border shadow-2xl z-50"
-          >
-            <div className="max-w-[1200px] mx-auto grid grid-cols-[250px_1fr] min-h-[290px]">
-              <div className="bg-dk-buybox border-l border-dk-border py-2">
-                {parents.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/products?category=${p.slug}`}
-                    onMouseEnter={() => setActiveParentId(p.id)}
-                    onClick={() => setMegaOpen(false)}
-                    className={`flex items-center gap-2.5 px-4 py-3 text-xs font-bold transition ${
-                      currentParentId === p.id
-                        ? "bg-white text-brand-primary border-r-2 border-brand-primary"
-                        : "text-dk-body hover:bg-white/70"
-                    }`}
-                  >
-                    <span className="text-base">{p.icon}</span>
-                    <span>{pickLang(p as unknown as Record<string, unknown>, "name", lang)}</span>
-                  </Link>
-                ))}
-              </div>
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4 pb-2 border-b border-dk-borderLight">
-                  <span className="font-extrabold text-sm text-dk-high">
-                    {pickLang(
-                      (parents.find((x) => x.id === currentParentId) || {}) as Record<string, unknown>,
-                      "name",
-                      lang
-                    )}
-                  </span>
-                  <Link
-                    href={`/products?category=${parents.find((x) => x.id === currentParentId)?.slug || "all"}`}
-                    onClick={() => setMegaOpen(false)}
-                    className="text-xs font-bold text-brand-fresh"
-                  >
-                    {t("viewAll")} ←
-                  </Link>
-                </div>
-                <div className="grid grid-cols-3 gap-4">
-                  {subCats.map((sc) => (
-                    <Link
-                      key={sc.id}
-                      href={`/products?category=${sc.slug}`}
-                      onClick={() => setMegaOpen(false)}
-                      className="flex items-center gap-2.5 p-3 rounded-xl border border-dk-borderLight hover:border-brand-primary hover:bg-brand-primarySoft/40 transition"
-                    >
-                      <span className="text-2xl">{sc.icon}</span>
-                      <span className="text-xs font-bold text-dk-main">
-                        {pickLang(sc as unknown as Record<string, unknown>, "name", lang)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        </nav>
       </header>
 
-      {/* Mobile Digikala 4-Tab Bottom Navigation Bar */}
-      <nav className="no-print md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-dk-border grid grid-cols-4 py-1.5 text-[10.5px] font-bold text-dk-muted shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+      {/* Mobile Bottom Navigation Bar (Stitch Mobile _2/_5/_10/_12) */}
+      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface border-t border-light-outline-variant h-14 grid grid-cols-5 text-[10px] font-bold">
         <Link
           href="/"
-          className={`flex flex-col items-center gap-0.5 ${pathname === "/" ? "text-brand-primary" : ""}`}
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            pathname === "/" ? "text-light-primary" : "text-light-on-surface-variant"
+          }`}
         >
           <Home className="w-5 h-5" />
-          <span>{t("home")}</span>
+          <span>خانه</span>
         </Link>
         <Link
           href="/products"
-          className={`flex flex-col items-center gap-0.5 ${pathname === "/products" ? "text-brand-primary" : ""}`}
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            pathname?.startsWith("/products") ? "text-light-primary" : "text-light-on-surface-variant"
+          }`}
         >
           <LayoutGrid className="w-5 h-5" />
-          <span>{t("categories")}</span>
+          <span>دسته‌ها</span>
+        </Link>
+        <Link
+          href="/wholesale"
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            pathname === "/wholesale" ? "text-club-violet" : "text-light-on-surface-variant"
+          }`}
+        >
+          <Award className="w-5 h-5" />
+          <span>باشگاه قنادان</span>
         </Link>
         <Link
           href="/cart"
-          className={`flex flex-col items-center gap-0.5 relative ${pathname === "/cart" ? "text-brand-primary" : ""}`}
+          className={`relative flex flex-col items-center justify-center gap-0.5 ${
+            pathname === "/cart" ? "text-light-primary" : "text-light-on-surface-variant"
+          }`}
         >
           <ShoppingCart className="w-5 h-5" />
-          <span>
-            {t("cart")} {cartCount > 0 ? `(${cartCount})` : ""}
-          </span>
+          {cartCount > 0 && (
+            <span className="absolute top-1 left-4 bg-saffron-caramel text-on-saffron-caramel text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-extrabold">
+              {cartCount}
+            </span>
+          )}
+          <span>سبد خرید</span>
         </Link>
         <button
-          onClick={() => (user ? router.push(user.role === "customer" ? "/account" : "/admin") : setLoginOpen(true))}
-          className={`flex flex-col items-center gap-0.5 ${pathname === "/account" ? "text-brand-primary" : ""}`}
+          onClick={() => (user ? router.push("/account") : setLoginOpen(true))}
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            pathname === "/account" ? "text-light-primary" : "text-light-on-surface-variant"
+          }`}
         >
           <User className="w-5 h-5" />
-          <span>{user ? t("myAccount") : "ورود"}</span>
+          <span>حساب من</span>
         </button>
       </nav>
 
-      {/* SMS OTP Login Modal */}
+      {/* Stitch _13 Styled OTP Login Modal */}
       {loginOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-dk-border w-full max-w-md p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-light-surface border border-light-outline-variant rounded-2xl w-full max-w-md p-6 relative shadow-2xl">
             <button
               onClick={() => setLoginOpen(false)}
-              className="absolute top-4 left-4 text-dk-muted hover:text-dk-high"
+              className="absolute top-4 left-4 text-light-outline hover:text-light-on-surface"
             >
               <X className="w-5 h-5" />
             </button>
-            <div className="text-center mb-5">
-              <span className="inline-block bg-brand-primary text-white font-extrabold px-3 py-1 rounded-lg mb-2">
-                گسترش پلاستیک
-              </span>
-              <h3 className="text-lg font-extrabold text-dk-high">عضویت و ورود سریع با پیامک (OTP)</h3>
-              <p className="text-xs text-dk-muted mt-1">
-                بدون نیاز به رمز عبور، فقط شماره موبایل خود را وارد کنید
-              </p>
+
+            <div className="flex flex-col items-center gap-2 text-center mb-5">
+              <div className="w-12 h-12 rounded-xl bg-saffron-caramel text-on-saffron-caramel flex items-center justify-center font-extrabold text-xl">
+                GP
+              </div>
+              <span className="font-extrabold text-lg text-light-on-surface">{t("brand")}</span>
             </div>
 
-            {otpError && (
-              <div className="mb-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
-                {otpError}
-              </div>
-            )}
+            {/* Retail vs B2B Account Type Switch (Exact Stitch _13) */}
+            <div className="grid grid-cols-2 gap-1.5 bg-light-surface-low p-1 rounded-xl border border-light-outline-variant mb-5">
+              <button
+                type="button"
+                onClick={() => setAuthMode("retail")}
+                className={`py-2 rounded-lg text-xs font-bold transition ${
+                  authMode === "retail"
+                    ? "bg-light-surface text-light-on-surface border border-light-outline-variant shadow-xs"
+                    : "text-light-on-surface-variant"
+                }`}
+              >
+                خریدار عادی
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode("b2b")}
+                className={`py-2 rounded-lg text-xs font-bold transition ${
+                  authMode === "b2b"
+                    ? "bg-violet-tint text-club-violet border border-club-violet"
+                    : "text-club-violet"
+                }`}
+              >
+                قنادی / خرید عمده
+              </button>
+            </div>
 
             {otpStep === "phone" ? (
-              <form onSubmit={handleRequestOtp} className="space-y-3">
+              <form onSubmit={handleRequestOtp} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-dk-body mb-1">شماره موبایل</label>
+                  <h3 className="font-bold text-base text-light-on-surface">ورود | ثبت‌نام</h3>
+                  <p className="text-xs text-light-on-surface-variant mt-1">
+                    {authMode === "b2b"
+                      ? "شماره موبایل مدیر خرید یا قنادی را برای ورود به باشگاه قنادان وارد کنید."
+                      : "سلام! لطفا شماره موبایل خود را وارد کنید تا کد تایید ارسال شود."}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-light-on-surface mb-1.5">شماره موبایل</label>
                   <input
                     type="tel"
                     dir="ltr"
                     required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="09123456789"
-                    className="w-full border border-dk-border rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand-primary"
+                    className="w-full rounded-lg border border-light-outline-variant px-3.5 py-2.5 text-sm text-left font-mono outline-none focus:border-light-primary"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-dk-body mb-1">
-                    نام و نام خانوادگی (برای کاربران جدید)
-                  </label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="مثال: کارگاه قنادی وانیلا"
-                    className="w-full border border-dk-border rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand-primary"
-                  />
-                </div>
+
+                {otpErr && <p className="text-xs text-red-600 font-bold">{otpErr}</p>}
+
                 <button
-                  type="submit"
                   disabled={otpLoading}
-                  className="w-full bg-brand-primary hover:bg-brand-primaryDark text-white font-extrabold py-3 rounded-lg text-sm transition"
+                  className={`w-full py-3 rounded-lg font-bold text-sm text-white transition ${
+                    authMode === "b2b" ? "bg-club-violet hover:opacity-95" : "bg-light-primary hover:opacity-95"
+                  }`}
                 >
-                  {otpLoading ? "در حال ارسال پیامک..." : "دریافت کد تایید پیامکی"}
+                  {otpLoading ? "در حال ارسال کد..." : "ورود و دریافت کد تایید"}
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-3">
-                {demoCodeHint && (
-                  <div className="p-3 rounded-lg bg-brand-freshSoft border border-teal-200 text-brand-fresh text-xs font-bold text-center">
-                    کد پیامک آزمایشی ارسال‌شده برای {phone}:{" "}
-                    <span className="text-base font-extrabold tracking-widest mx-1" dir="ltr">
-                      {demoCodeHint}
-                    </span>
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <div>
+                  <h3 className="font-bold text-base text-light-on-surface">کد تایید ۵ رقمی را وارد کنید</h3>
+                  <p className="text-xs text-light-on-surface-variant mt-1 tabular-nums">
+                    کد به شماره {phoneInput} پیامک شد.
+                  </p>
+                </div>
+
+                {demoCode && (
+                  <div className="bg-saffron-tint border border-saffron-caramel/40 rounded-lg p-3 text-center">
+                    <div className="text-[11px] text-light-on-surface-variant">کد پیامکی نسخه دمو:</div>
+                    <div className="text-xl font-black tracking-[0.35em] text-light-primary mt-0.5">{demoCode}</div>
                   </div>
                 )}
-                <div>
-                  <label className="block text-xs font-bold text-dk-body mb-1">کد ۵ رقمی پیامک‌شده</label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    required
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="12345"
-                    className="w-full border border-dk-border rounded-lg px-3 py-2.5 text-center text-lg font-extrabold tracking-widest outline-none focus:border-brand-primary"
-                  />
+
+                <input
+                  type="text"
+                  dir="ltr"
+                  maxLength={5}
+                  required
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value)}
+                  placeholder="12345"
+                  className="w-full rounded-lg border border-light-outline-variant px-3 py-2.5 text-center tracking-[0.45em] font-black text-lg outline-none focus:border-light-primary"
+                />
+
+                <input
+                  type="text"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder={authMode === "b2b" ? "نام قنادی / کارگاه (اختیاری)" : "نام و نام خانوادگی (اختیاری)"}
+                  className="w-full rounded-lg border border-light-outline-variant px-3 py-2 text-xs outline-none focus:border-light-primary"
+                />
+
+                {otpErr && <p className="text-xs text-red-600 font-bold">{otpErr}</p>}
+
+                <div className="flex items-center justify-between text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setOtpStep("phone")}
+                    className="font-bold text-light-tertiary hover:underline"
+                  >
+                    ویرایش شماره موبایل
+                  </button>
+                  <Link
+                    href="/login"
+                    onClick={() => setLoginOpen(false)}
+                    className="text-light-on-surface-variant hover:underline"
+                  >
+                    صفحه اختصاصی ورود
+                  </Link>
                 </div>
+
                 <button
-                  type="submit"
                   disabled={otpLoading}
-                  className="w-full bg-brand-primary hover:bg-brand-primaryDark text-white font-extrabold py-3 rounded-lg text-sm transition"
+                  className="w-full bg-light-primary hover:opacity-95 text-white py-3 rounded-lg font-bold text-sm"
                 >
-                  {otpLoading ? "در حال تایید..." : "تایید و ورود به فروشگاه"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOtpStep("phone")}
-                  className="w-full text-xs text-dk-muted hover:text-dk-high py-1"
-                >
-                  اصلاح شماره موبایل
+                  {otpLoading ? "در حال بررسی..." : "تایید و ورود به فروشگاه"}
                 </button>
               </form>
             )}
 
-            <div className="mt-4 pt-3 border-t border-dk-borderLight text-center">
-              <Link
-                href="/admin"
-                onClick={() => setLoginOpen(false)}
-                className="text-xs font-bold text-brand-fresh hover:underline"
-              >
-                ورود مدیران و کارکنان فروشگاه ←
-              </Link>
-            </div>
+            <p className="text-[11px] text-light-on-surface-variant text-center mt-4">
+              ورود شما به معنای پذیرش شرایط و قوانین حریم خصوصی گسترش پلاستیک است.
+            </p>
           </div>
         </div>
       )}

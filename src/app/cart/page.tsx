@@ -2,26 +2,26 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Trash2, Plus, Minus, CheckCircle2, Printer, Truck, CreditCard, Store } from "lucide-react";
+import { Trash2, CheckCircle2, Printer, ChevronLeft, ShoppingBag } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { formatPrice, TIER_META } from "@/lib/i18n";
+import { getProductImage } from "@/lib/productImages";
 
 const DELIVERY_OPTIONS = [
-  { id: "in_store_pickup", label: "تحویل حضوری از درب مغازه گسترش پلاستیک", sub: "آماده‌سازی فوری — بدون هزینه ارسال", fee: 0 },
-  { id: "city_express", label: "ارسال فوری با پیک موتوری شهری (۲ ساعته)", sub: "مناسب خامه، شکلات و سفارشات فوری", fee: 55000 },
-  { id: "post_pishtaz", label: "ارسال با پست پیشتاز سراسر کشور", sub: "تحویل ۲ الی ۴ روز کاری همراه با کد رهگیری", fee: 75000 },
-  { id: "tipax_freight", label: "ارسال با تیپاکس / باربری شهرستان", sub: "مناسب کارتن‌های حجیم ظروف پلاستیکی و کیسه‌های آرد", fee: 120000 },
+  { id: "city_express", label: "پیک فوری ۲ ساعته (تهران و کرج)", sub: "تحویل امروز — مناسب شکلات و خامه", fee: 55000 },
+  { id: "in_store_pickup", label: "تحویل حضوری از مغازه گسترش پلاستیک", sub: "آماده‌سازی فوری — رایگان", fee: 0 },
+  { id: "post_pishtaz", label: "پست پیشتاز سراسری", sub: "تحویل ۲ الی ۴ روز کاری با کد رهگیری", fee: 75000 },
+  { id: "tipax_freight", label: "تیپاکس / باربری شهرستان", sub: "ارسال ۴۸ ساعته کارتن‌های عمده", fee: 120000 },
 ];
 
 const PAYMENT_OPTIONS = [
-  { id: "shaparak_online", label: "پرداخت اینترنتی با تمام کارت‌های بانکی (درگاه شاپرک)", sub: "تایید آنی و اولویت ارسال" },
-  { id: "card_to_card", label: "پرداخت کارت‌به‌کارت و ثبت شماره پیگیری فیش", sub: "واریز مستقیم به کارت فروشگاه" },
-  { id: "cod_approved", label: "پرداخت در محل (هنگام تحویل حضوری یا پیک شهری)", sub: "تسویه با کارت‌خوان سیار هنگام تحویل" },
+  { id: "shaparak_online", label: "پرداخت اینترنتی شاپرک", sub: "کلیه کارت‌های عضو شتاب — تایید آنی" },
+  { id: "card_to_card", label: "کارت‌به‌کارت همکار (ثبت کد پیگیری)", sub: "واریز مستقیم به کارت فروشگاه" },
+  { id: "cod_approved", label: "پرداخت در محل", sub: "مخصوص مشتریان تهران و تحویل حضوری" },
 ];
 
 export default function CartPage() {
   const {
-    lang,
     t,
     cart,
     updateQty,
@@ -31,7 +31,6 @@ export default function CartPage() {
     company,
     affiliateRef,
     setAffiliateRef,
-    setLoginOpen,
     showToast,
   } = useStore();
 
@@ -65,9 +64,9 @@ export default function CartPage() {
   const tierPct = Number(user?.tier_discount_percent || 0);
   const tierDiscount = Math.round((subtotal * tierPct) / 100);
   const couponDiscount = couponData?.discount || 0;
-  const selectedDel = DELIVERY_OPTIONS.find((d) => d.id === deliveryMethod) || DELIVERY_OPTIONS[1];
+  const selectedDel = DELIVERY_OPTIONS.find((d) => d.id === deliveryMethod) || DELIVERY_OPTIONS[0];
   const shippingCost =
-    deliveryMethod === "in_store_pickup" || couponData?.freeShipping || subtotal >= 2500000
+    deliveryMethod === "in_store_pickup" || couponData?.freeShipping || subtotal >= 2000000
       ? 0
       : selectedDel.fee;
   const totalAmount = Math.max(0, subtotal - tierDiscount - couponDiscount + shippingCost);
@@ -116,7 +115,7 @@ export default function CartPage() {
       } else {
         setCreatedOrder(d.order);
         clearCart();
-        showToast("سفارش شما با موفقیت ثبت شد و به ربات مدیریت اطلاع‌رسانی گردید!");
+        showToast("سفارش شما با موفقیت ثبت شد!");
       }
     } catch {
       setErrorMsg("خطا در ارتباط با سرور");
@@ -127,24 +126,29 @@ export default function CartPage() {
 
   if (createdOrder) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-12 text-center">
-        <div className="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-8">
-          <CheckCircle2 className="w-14 h-14 text-emerald-600 mx-auto mb-3" />
-          <h1 className="text-xl font-extrabold text-dk-high mb-2">سفارش شما با موفقیت ثبت شد!</h1>
-          <p className="text-sm text-dk-body mb-4">
-            شماره پیگیری سفارش: <strong className="text-brand-primary text-base">#{createdOrder.order_number}</strong>
-          </p>
-          <div className="bg-white border border-dk-border rounded-xl p-4 text-xs text-right space-y-2 mb-6">
-            <div><strong>خریدار:</strong> {createdOrder.customer_name}</div>
-            <div><strong>مبلغ کل:</strong> {formatPrice(createdOrder.total_amount, lang)} {t("toman")}</div>
-            <div><strong>اعلان خودکار:</strong> پیامک تایید برای شما و گزارش آنی به ربات تلگرام و بله مدیریت ارسال شد.</div>
+      <div className="max-w-2xl mx-auto px-4 py-10">
+        <div className="bg-light-surface border border-light-outline-variant rounded-2xl p-8 text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-teal-tint text-light-tertiary mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-9 h-9" />
           </div>
-          <div className="flex justify-center gap-3">
-            <button onClick={() => window.print()} className="bg-brand-primary text-white font-bold px-5 py-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <h1 className="text-xl font-extrabold text-light-on-surface">سفارش شما با موفقیت ثبت شد!</h1>
+          <p className="text-sm text-light-on-surface-variant">
+            شماره پیگیری سفارش: <strong className="font-mono text-light-primary">#{createdOrder.order_number}</strong>
+          </p>
+          <div className="bg-light-surface-low rounded-xl p-4 text-xs space-y-1.5 text-right border border-light-outline-variant">
+            <div>گیرنده: <strong>{createdOrder.customer_name}</strong></div>
+            <div>مبلغ نهایی: <strong className="tabular-nums">{formatPrice(createdOrder.total_amount)} {t("toman")}</strong></div>
+            <div className="text-light-tertiary font-bold">گزارش سفارش بلافاصله به ربات تلگرام و بله مدیریت ارسال شد.</div>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 pt-2 no-print">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 border border-light-outline-variant px-4 py-2.5 rounded-lg text-xs font-bold"
+            >
               <Printer className="w-4 h-4" /> چاپ رسید سفارش
             </button>
-            <Link href="/account" className="border border-dk-border font-bold px-5 py-2.5 rounded-lg text-xs text-dk-high">
-              مشاهده در پنل کاربری
+            <Link href="/account" className="bg-light-primary text-white px-5 py-2.5 rounded-lg text-xs font-bold">
+              پیگیری در حساب کاربری
             </Link>
           </div>
         </div>
@@ -154,141 +158,129 @@ export default function CartPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <div className="text-6xl mb-3">🛒</div>
-        <h1 className="text-lg font-extrabold text-dk-high mb-2">سبد خرید شما خالی است</h1>
-        <p className="text-xs text-dk-muted mb-5">محصولات مورد نیاز قنادی خود را از کاتالوگ انتخاب کنید</p>
-        <Link href="/products" className="inline-block bg-brand-primary text-white font-extrabold px-6 py-2.5 rounded-lg text-sm">
-          مشاهده محصولات فروشگاه
-        </Link>
+      <div className="max-w-xl mx-auto px-4 py-14 text-center space-y-4">
+        <div className="w-16 h-16 rounded-full bg-saffron-tint text-light-primary mx-auto flex items-center justify-center">
+          <ShoppingBag className="w-8 h-8" />
+        </div>
+        <h1 className="text-xl font-extrabold text-light-on-surface">سبد خرید شما خالی است</h1>
+        <p className="text-sm text-light-on-surface-variant">
+          از میان بیش از ۱۰,۰۰۰ قلم لوازم قنادی و ظروف بسته‌بندی، کالاهای مورد نیازتان را انتخاب کنید.
+        </p>
+        <div className="flex justify-center gap-3">
+          <Link href="/products" className="bg-light-primary text-white px-6 py-2.5 rounded-lg text-sm font-bold">
+            مشاهده محصولات
+          </Link>
+          <Link href="/wholesale" className="bg-violet-tint text-club-violet border border-club-violet/30 px-6 py-2.5 rounded-lg text-sm font-bold">
+            خرید عمده کارگاهی
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submitOrder} className="max-w-[1336px] mx-auto px-3 md:px-4 py-6 pb-24">
-      <h1 className="text-lg font-extrabold text-dk-high mb-4">سبد خرید و تسویه حساب سریع</h1>
-
-      {errorMsg && (
-        <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
-          {errorMsg}
+    <div className="max-w-7xl mx-auto px-4 lg:px-6 py-5 space-y-6">
+      {/* Stitch 3-Step Checkout Stepper (_6) */}
+      <div className="bg-light-surface border border-light-outline-variant rounded-xl p-4 flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs sm:text-sm">
+        <div className="flex items-center gap-2 text-light-primary font-bold">
+          <span className="w-7 h-7 rounded-full bg-light-primary text-white flex items-center justify-center tabular-nums">۱</span>
+          <span>سبد خرید و زمان ارسال</span>
         </div>
-      )}
+        <ChevronLeft className="w-4 h-4 text-light-outline hidden sm:block" />
+        <div className="flex items-center gap-2 text-light-on-surface-variant">
+          <span className="w-7 h-7 rounded-full bg-light-surface-container flex items-center justify-center tabular-nums">۲</span>
+          <span>پرداخت امن شاپرک / کارت‌به‌کارت</span>
+        </div>
+        <ChevronLeft className="w-4 h-4 text-light-outline hidden sm:block" />
+        <div className="flex items-center gap-2 text-light-on-surface-variant">
+          <span className="w-7 h-7 rounded-full bg-light-surface-container flex items-center justify-center tabular-nums">۳</span>
+          <span>تحویل سفارش</span>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
-        <div className="space-y-5">
-          {/* Cart Items */}
-          <div className="border border-dk-border rounded-xl bg-white divide-y divide-dk-borderLight">
-            {cart.map((item) => {
-              const isWholesale =
-                item.wholesalePrice &&
-                (item.qty >= (item.wholesaleMinQty || 5) || user?.customer_tier === "wholesale");
-              const unit = isWholesale ? Number(item.wholesalePrice) : item.price;
-              return (
-                <div key={item.variantId} className="p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="w-16 h-16 rounded-xl bg-dk-page flex items-center justify-center text-3xl shrink-0">
-                      {item.emoji}
-                    </span>
-                    <div>
-                      <Link href={`/product/${item.slug}`} className="font-extrabold text-sm text-dk-high hover:text-brand-primary">
-                        {item.title}
-                      </Link>
-                      <div className="text-xs text-dk-muted mt-0.5">{item.variantLabel}</div>
-                      {item.expiryDate && (
-                        <div className="text-[11px] text-emerald-700 font-bold">
-                          🛡️ تاریخ انقضا: {item.expiryDate}
-                        </div>
-                      )}
-                      {isWholesale && (
-                        <div className="text-[11px] text-brand-pro font-bold">
-                          🟣 قیمت پلکانی همکار اعمال شد!
-                        </div>
-                      )}
-                    </div>
-                  </div>
+      {/* Stitch 2-Column Cart & Summary */}
+      <form onSubmit={submitOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Right Column (8 cols): Items + Delivery + Payment + Address */}
+        <div className="lg:col-span-8 flex flex-col gap-5">
+          {/* Cart Items Card */}
+          <section className="bg-light-surface border border-light-outline-variant rounded-xl p-5 flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-light-outline-variant pb-3">
+              <h1 className="text-lg font-extrabold text-light-on-surface">سبد خرید شما</h1>
+              <span className="text-xs font-bold text-light-tertiary">آماده ارسال فوری از انبار مرکزی</span>
+            </div>
 
-                  <div className="flex flex-col items-end gap-2">
-                    <div className="font-extrabold text-sm text-dk-high">
-                      {formatPrice(unit * item.qty, lang)} <small>{t("toman")}</small>
+            <div className="divide-y divide-light-outline-variant">
+              {cart.map((item) => {
+                const useW =
+                  item.wholesalePrice &&
+                  (item.qty >= (item.wholesaleMinQty || 5) || user?.customer_tier === "wholesale");
+                const unitPrice = useW ? Number(item.wholesalePrice) : item.price;
+
+                return (
+                  <div key={item.variantId} className="py-4 first:pt-0 last:pb-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getProductImage(item.slug, item.title)}
+                        alt={item.title}
+                        className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg object-cover border border-light-outline-variant shrink-0"
+                      />
+                      <div className="flex flex-col gap-1">
+                        <Link href={`/product/${item.slug}`} className="text-sm font-bold text-light-on-surface hover:text-light-primary">
+                          {item.title}
+                        </Link>
+                        <span className="text-xs text-light-tertiary">
+                          تنوع: {item.variantLabel} | موجود در انبار گسترش پلاستیک
+                        </span>
+                        <span className="text-sm font-extrabold text-light-on-surface tabular-nums">
+                          {formatPrice(unitPrice)} {t("toman")}
+                          {useW && <span className="mr-2 text-[11px] text-club-violet">(قیمت عمده)</span>}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 border border-dk-border rounded-lg px-2 py-1 text-brand-primary">
-                      <button type="button" onClick={() => updateQty(item.variantId, item.qty + 1)}>
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="font-extrabold text-xs px-1">{formatPrice(item.qty, lang)}</span>
+
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 border border-light-outline-variant rounded-lg px-2 py-1">
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.variantId, item.qty + 1)}
+                          className="text-light-primary font-extrabold text-base px-1.5"
+                        >
+                          +
+                        </button>
+                        <span className="text-sm font-bold tabular-nums px-2">{item.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.variantId, item.qty - 1)}
+                          className="text-light-on-surface-variant font-extrabold text-base px-1.5"
+                        >
+                          −
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => (item.qty === 1 ? removeItem(item.variantId) : updateQty(item.variantId, item.qty - 1))}
+                        onClick={() => removeItem(item.variantId)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
                       >
-                        {item.qty === 1 ? <Trash2 className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Delivery Method Selector (Feature #11) */}
-          <div className="border border-dk-border rounded-xl bg-white p-5">
-            <h2 className="font-extrabold text-sm text-dk-high mb-3 flex items-center gap-2">
-              <Truck className="w-4 h-4 text-brand-primary" />
-              ۱. {t("deliveryMethods")}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {DELIVERY_OPTIONS.map((opt) => (
-                <label
-                  key={opt.id}
-                  className={`border rounded-xl p-3 cursor-pointer flex items-start gap-2.5 transition ${
-                    deliveryMethod === opt.id
-                      ? "border-2 border-brand-primary bg-brand-primarySoft/50"
-                      : "border-dk-border hover:bg-dk-page"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="delivery"
-                    checked={deliveryMethod === opt.id}
-                    onChange={() => setDeliveryMethod(opt.id)}
-                    className="mt-1 accent-[#D97218]"
-                  />
-                  <div className="text-xs">
-                    <div className="font-extrabold text-dk-high">{opt.label}</div>
-                    <div className="text-dk-muted mt-0.5">{opt.sub}</div>
-                    <div className="text-brand-fresh font-bold mt-1">
-                      {opt.fee === 0 ? "رایگان" : `${formatPrice(opt.fee, lang)} تومان`}
-                    </div>
-                  </div>
-                </label>
-              ))}
+                );
+              })}
             </div>
-          </div>
+          </section>
 
-          {/* Customer Info & Address */}
-          <div className="border border-dk-border rounded-xl bg-white p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-extrabold text-sm text-dk-high flex items-center gap-2">
-                <Store className="w-4 h-4 text-brand-primary" />
-                ۲. مشخصات تحویل‌گیرنده
-              </h2>
-              {!user && (
-                <button
-                  type="button"
-                  onClick={() => setLoginOpen(true)}
-                  className="text-xs font-bold text-brand-fresh hover:underline"
-                >
-                  ورود سریع پیامکی (اعمال تخفیف رده مشتری)
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          {/* Receiver Details */}
+          <section className="bg-light-surface border border-light-outline-variant rounded-xl p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-light-on-surface">مشخصات تحویل‌گیرنده</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <input
                 required
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="نام و نام خانوادگی / نام کارگاه *"
-                className="border border-dk-border rounded-lg px-3 py-2.5 outline-none focus:border-brand-primary"
+                placeholder="نام و نام خانوادگی / نام قنادی *"
+                className="border border-light-outline-variant rounded-lg px-3 py-2.5 outline-none focus:border-light-primary"
               />
               <input
                 required
@@ -296,145 +288,176 @@ export default function CartPage() {
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="09123456789 *"
-                className="border border-dk-border rounded-lg px-3 py-2.5 outline-none focus:border-brand-primary"
+                className="border border-light-outline-variant rounded-lg px-3 py-2.5 text-left font-mono outline-none focus:border-light-primary"
               />
               <input
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="شهر *"
-                className="border border-dk-border rounded-lg px-3 py-2.5 outline-none focus:border-brand-primary"
+                className="border border-light-outline-variant rounded-lg px-3 py-2.5 outline-none focus:border-light-primary"
               />
-            </div>
-            {deliveryMethod !== "in_store_pickup" && (
-              <textarea
-                required
-                rows={2}
+              <input
+                required={deliveryMethod !== "in_store_pickup"}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="نشانی دقیق پستی (خیابان، کوچه، پلاک، واحد) *"
-                className="mt-3 w-full border border-dk-border rounded-lg px-3 py-2.5 text-xs outline-none focus:border-brand-primary"
+                placeholder="نشانی کامل پستی یا کارگاه..."
+                className="sm:col-span-3 border border-light-outline-variant rounded-lg px-3 py-2.5 outline-none focus:border-light-primary"
               />
-            )}
-          </div>
+            </div>
+          </section>
 
-          {/* Payment Method Selector (Feature #10) */}
-          <div className="border border-dk-border rounded-xl bg-white p-5">
-            <h2 className="font-extrabold text-sm text-dk-high mb-3 flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-brand-primary" />
-              ۳. {t("paymentMethods")}
-            </h2>
-            <div className="space-y-2.5">
-              {PAYMENT_OPTIONS.map((pm) => (
+          {/* Stitch Delivery & Payment Selection */}
+          <section className="bg-light-surface border border-light-outline-variant rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="flex flex-col gap-2.5">
+              <h2 className="text-sm font-extrabold text-light-on-surface">انتخاب روش ارسال</h2>
+              {DELIVERY_OPTIONS.map((opt) => (
                 <label
-                  key={pm.id}
-                  className={`border rounded-xl p-3 cursor-pointer flex items-start gap-2.5 ${
-                    paymentMethod === pm.id
-                      ? "border-2 border-brand-primary bg-brand-primarySoft/50"
-                      : "border-dk-border"
+                  key={opt.id}
+                  className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition ${
+                    deliveryMethod === opt.id
+                      ? "border-2 border-light-primary bg-saffron-tint"
+                      : "border border-light-outline-variant hover:bg-light-surface-low"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="delivery"
+                    checked={deliveryMethod === opt.id}
+                    onChange={() => setDeliveryMethod(opt.id)}
+                    className="mt-1 accent-light-primary"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold text-light-on-surface">{opt.label}</span>
+                    <span className="text-[11px] text-light-on-surface-variant">{opt.sub}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <h2 className="text-sm font-extrabold text-light-on-surface">روش پرداخت</h2>
+              {PAYMENT_OPTIONS.map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition ${
+                    paymentMethod === opt.id
+                      ? "border-2 border-light-primary bg-saffron-tint"
+                      : "border border-light-outline-variant hover:bg-light-surface-low"
                   }`}
                 >
                   <input
                     type="radio"
                     name="payment"
-                    checked={paymentMethod === pm.id}
-                    onChange={() => setPaymentMethod(pm.id)}
-                    className="mt-1 accent-[#D97218]"
+                    checked={paymentMethod === opt.id}
+                    onChange={() => setPaymentMethod(opt.id)}
+                    className="mt-1 accent-light-primary"
                   />
-                  <div className="text-xs">
-                    <div className="font-extrabold text-dk-high">{pm.label}</div>
-                    <div className="text-dk-muted">{pm.sub}</div>
+                  <div className="flex flex-col">
+                    <span className="text-xs font-bold text-light-on-surface">{opt.label}</span>
+                    <span className="text-[11px] text-light-on-surface-variant">{opt.sub}</span>
                   </div>
                 </label>
               ))}
-            </div>
-            {paymentMethod === "card_to_card" && (
-              <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
-                <div>
-                  شماره کارت فروشگاه: <strong dir="ltr">{company?.card_to_card_number || "6037-9975-1234-5678"}</strong> ({company?.card_to_card_owner || "گسترش پلاستیک"})
+
+              {paymentMethod === "card_to_card" && (
+                <div className="bg-light-surface-low border border-light-outline-variant rounded-lg p-3 text-xs space-y-2">
+                  <div className="font-bold text-light-on-surface">
+                    شماره کارت: <span dir="ltr" className="font-mono">{company?.card_to_card_number || "6037-9975-1234-5678"}</span>
+                  </div>
+                  <div className="text-[11px] text-light-on-surface-variant">
+                    به نام: {company?.card_to_card_owner || "مدیریت فروشگاه گسترش پلاستیک"}
+                  </div>
+                  <input
+                    value={receiptRef}
+                    onChange={(e) => setReceiptRef(e.target.value)}
+                    placeholder="شماره پیگیری فیش واریزی"
+                    className="w-full bg-white border border-light-outline-variant rounded-lg px-3 py-1.5 text-xs outline-none"
+                  />
                 </div>
-                <input
-                  value={receiptRef}
-                  onChange={(e) => setReceiptRef(e.target.value)}
-                  placeholder="شماره پیگیری یا ۴ رقم آخر کارت واریزکننده"
-                  className="w-full border border-dk-border bg-white rounded-lg px-3 py-2 outline-none"
-                />
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </section>
         </div>
 
-        {/* Sticky Order Summary Box */}
-        <aside className="bg-dk-buybox border border-dk-border rounded-xl p-5 h-fit lg:sticky lg:top-32 space-y-4 text-xs">
-          <h3 className="font-extrabold text-sm text-dk-high">خلاصه سفارش</h3>
+        {/* Left Column (4 cols): Stitch Sticky Gray Order Summary BuyBox (#F0F0F1) */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-32 bg-light-surface-container border border-light-outline-variant rounded-xl p-5 flex flex-col gap-4">
+          <h2 className="text-sm font-extrabold text-light-on-surface border-b border-light-outline-variant pb-3">
+            خلاصه سفارش
+          </h2>
 
-          {/* Coupon Input (Feature #8) */}
-          <div className="flex gap-2">
-            <input
-              value={couponInput}
-              onChange={(e) => setCouponInput(e.target.value)}
-              placeholder="کد تخفیف (مثال: GOSTARESH10)"
-              className="flex-1 border border-dk-border bg-white rounded-lg px-2.5 py-2 outline-none"
-            />
-            <button
-              type="button"
-              onClick={applyCoupon}
-              className="bg-dk-main text-white font-bold px-3 rounded-lg"
-            >
-              اعمال
-            </button>
-          </div>
-
-          {/* Affiliate Code Input (Feature #3) */}
-          <div>
-            <label className="text-[11px] text-dk-muted block mb-1">کد معرف همکاری در فروش (اختیاری):</label>
-            <input
-              value={affiliateRef}
-              onChange={(e) => setAffiliateRef(e.target.value)}
-              placeholder="مثال: CHEFELHAM"
-              className="w-full border border-dk-border bg-white rounded-lg px-2.5 py-2 outline-none"
-              dir="ltr"
-            />
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-dk-border">
-            <div className="flex justify-between">
-              <span className="text-dk-muted">جمع کل کالاها:</span>
-              <strong>{formatPrice(subtotal, lang)} {t("toman")}</strong>
+          <div className="flex flex-col gap-2.5 border-b border-light-outline-variant pb-3 text-xs sm:text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-light-on-surface-variant">قیمت کالاها ({cart.length} قلم)</span>
+              <span className="font-bold text-light-on-surface tabular-nums">
+                {formatPrice(subtotal)} {t("toman")}
+              </span>
             </div>
             {tierDiscount > 0 && (
-              <div className="flex justify-between text-brand-pro font-bold">
-                <span>تخفیف رده ({TIER_META[user?.customer_tier || "home"]?.fa}):</span>
-                <span>{formatPrice(tierDiscount, lang)}-</span>
+              <div className="flex items-center justify-between text-club-violet font-bold">
+                <span>تخفیف رده {TIER_META[user?.customer_tier || "home"]?.fa} ({tierPct}٪)</span>
+                <span className="tabular-nums">− {formatPrice(tierDiscount)} ت</span>
               </div>
             )}
             {couponDiscount > 0 && (
-              <div className="flex justify-between text-emerald-700 font-bold">
-                <span>تخفیف کد ({couponData?.code}):</span>
-                <span>{formatPrice(couponDiscount, lang)}-</span>
+              <div className="flex items-center justify-between text-light-primary font-bold">
+                <span>تخفیف کد {couponData?.code}</span>
+                <span className="tabular-nums">− {formatPrice(couponDiscount)} ت</span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="text-dk-muted">هزینه ارسال:</span>
-              <span className="font-bold text-brand-fresh">
-                {shippingCost === 0 ? "رایگان" : `${formatPrice(shippingCost, lang)} ${t("toman")}`}
+            <div className="flex items-center justify-between">
+              <span className="text-light-on-surface-variant">هزینه ارسال</span>
+              <span className="font-bold text-light-tertiary tabular-nums">
+                {shippingCost === 0 ? "رایگان (پیشنهاد ویژه)" : `${formatPrice(shippingCost)} تومان`}
               </span>
-            </div>
-            <div className="flex justify-between text-base font-extrabold text-dk-high pt-2 border-t border-dk-border">
-              <span>مبلغ قابل پرداخت:</span>
-              <span>{formatPrice(totalAmount, lang)} {t("toman")}</span>
             </div>
           </div>
 
+          {/* Coupon + Affiliate Code */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+                placeholder="کد تخفیف (مثلاً GOSTARESH10)"
+                className="w-full bg-light-surface border border-light-outline-variant rounded-lg px-3 py-2 text-xs outline-none"
+              />
+              <button
+                type="button"
+                onClick={applyCoupon}
+                className="shrink-0 bg-light-surface border border-light-outline-variant px-3.5 py-2 rounded-lg text-xs font-bold hover:bg-light-surface-low"
+              >
+                ثبت
+              </button>
+            </div>
+            <input
+              type="text"
+              value={affiliateRef}
+              onChange={(e) => setAffiliateRef(e.target.value)}
+              placeholder="کد معرف / همکاری در فروش (اختیاری)"
+              className="w-full bg-light-surface border border-light-outline-variant rounded-lg px-3 py-2 text-xs outline-none"
+            />
+          </div>
+
+          {errorMsg && <div className="text-xs text-red-600 font-bold">{errorMsg}</div>}
+
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-sm font-bold text-light-on-surface">مبلغ قابل پرداخت</span>
+            <span className="text-xl font-extrabold text-light-on-surface tabular-nums">
+              {formatPrice(totalAmount)} {t("toman")}
+            </span>
+          </div>
+
           <button
-            type="submit"
             disabled={submitting}
-            className="w-full bg-brand-primary hover:bg-brand-primaryDark text-white font-extrabold py-3.5 rounded-lg text-sm transition"
+            type="submit"
+            className="w-full bg-light-primary text-light-on-primary py-3 rounded-lg text-sm font-bold hover:opacity-90 transition disabled:opacity-50"
           >
-            {submitting ? "در حال ثبت سفارش..." : "تایید و ثبت نهایی سفارش"}
+            {submitting ? "در حال ثبت سفارش..." : "تأیید و پرداخت نهایی"}
           </button>
         </aside>
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }
