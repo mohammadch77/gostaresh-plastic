@@ -113,9 +113,10 @@ export function DigikalaFooter() {
             <h3 className="font-bold text-sm text-light-on-surface">دسترسی سریع</h3>
             <ul className="space-y-2 text-light-on-surface-variant">
               <li><Link href="/products" className="hover:text-light-primary">فروشگاه و کاتالوگ ۱۰,۰۰۰+ کالا</Link></li>
-              <li><Link href="/wholesale" className="hover:text-club-violet font-bold text-club-violet">باشگاه قنادان و خرید عمده (B2B)</Link></li>
-              <li><Link href="/affiliate" className="hover:text-light-primary">سیستم همکاری در فروش و کسب درآمد</Link></li>
-              <li><Link href="/contact" className="hover:text-light-primary">شماره تماس، مسیریاب نشان و کانال بله</Link></li>
+              <li><Link href="/affiliate" className="hover:text-light-primary font-bold text-light-primary">همکاری در فروش و تامین کالا</Link></li>
+              <li><Link href="/wholesale" className="hover:text-club-violet">باشگاه قنادان و خرید عمده (B2B)</Link></li>
+              <li><Link href="/about" className="hover:text-light-primary">درباره گسترش پلاستیک</Link></li>
+              <li><Link href="/contact" className="hover:text-light-primary">تماس با ما، مسیریاب نشان و کانال بله</Link></li>
               <li><Link href="/admin" className="hover:text-light-primary">ورود به پنل مدیریت و داشبورد BI</Link></li>
             </ul>
           </div>

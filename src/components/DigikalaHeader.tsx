@@ -14,7 +14,6 @@ import {
   LogIn,
   X,
   Flame,
-  Award,
   Handshake,
   ShieldCheck,
   Home,
@@ -22,10 +21,17 @@ import {
   Truck,
   Percent,
   Store,
+  ChevronLeft,
+  ArrowLeft,
+  Cookie,
+  Sparkles,
+  Package,
+  Cake,
+  Utensils,
 } from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { formatPrice, Lang, pickLang, TIER_META } from "@/lib/i18n";
-import { getProductImage } from "@/lib/productImages";
+import { getProductImage, STITCH_IMAGES } from "@/lib/productImages";
 
 interface QuickSearchItem {
   id: number;
@@ -38,6 +44,144 @@ interface QuickSearchItem {
   stock: number;
 }
 
+const MEGAMENU_DATA = [
+  {
+    key: "raw",
+    label: "مواد اولیه قنادی",
+    slug: "raw-ingredients",
+    icon: Cookie,
+    title: "همه محصولات مواد اولیه قنادی",
+    featured: {
+      title: "شکلات تلخ ۷۰٪ کارات (۲.۵ کیلویی)",
+      price: "۴۸۵,۰۰۰ تومان",
+      img: STITCH_IMAGES.chocolate,
+      href: "/products?category=raw-ingredients",
+    },
+    groups: [
+      {
+        heading: "آرد و مغزیجات",
+        items: ["آرد بادام ماکارون", "پودر پسته و فندق", "آرد سه‌صفر قنادی", "شکر قهوه‌ای و پودر قند"],
+      },
+      {
+        heading: "رنگ و اسانس",
+        items: ["رنگ ژله‌ای خوراکی", "رنگ پودری شکلات", "اسانس وانیل و هل", "بهبوددهنده و ژلاتین"],
+      },
+      {
+        heading: "فیلینگ و کرم",
+        items: ["کرمفیل وانیلی و شیری", "ژله بریلو و سس فرانسوی", "فوندانت و خمیر مارزیپان", "خامه قنادی منجمد"],
+      },
+    ],
+  },
+  {
+    key: "chocolate",
+    label: "شکلات، کاکائو و خامه",
+    slug: "chocolate-cocoa",
+    icon: Sparkles,
+    title: "همه محصولات شکلات، کاکائو و خامه",
+    featured: {
+      title: "پودر کاکائو تیره آلکالایز هلندی",
+      price: "۴۱۰,۰۰۰ تومان",
+      img: STITCH_IMAGES.chocolate,
+      href: "/products?category=chocolate-cocoa",
+    },
+    groups: [
+      {
+        heading: "شکلات تخته و سکه‌ای",
+        items: ["شکلات تلخ ۷۰٪ کارات", "شکلات شیری و سفید بلژیکی", "شکلات چیپسی نسوز", "کره کاکائو خالص"],
+      },
+      {
+        heading: "پودر کاکائو",
+        items: ["کاکائو هلندی بنسروپ", "کاکائو آلکالایز دارک", "کاکائو طبیعی ترکیه", "پودر هات‌چاکلت کارگاهی"],
+      },
+      {
+        heading: "خامه و گاناش",
+        items: ["خامه قنادی کولهاس", "خامه منجمد کارگاهی", "گاناش آماده شکلاتی", "سس براق فرانسوی"],
+      },
+    ],
+  },
+  {
+    key: "packaging",
+    label: "ظروف فودگرید و بسته‌بندی",
+    slug: "plastic-packaging",
+    icon: Package,
+    title: "همه محصولات ظروف فودگرید و بسته‌بندی",
+    featured: {
+      title: "ظرف جار دسر شفاف ۲۵۰ میل (۵۰ عددی)",
+      price: "۲۹۵,۰۰۰ تومان",
+      img: STITCH_IMAGES.containers,
+      href: "/products?category=plastic-packaging",
+    },
+    groups: [
+      {
+        heading: "ظروف کریستالی و جار",
+        items: ["ظرف جار دسر ۲۵۰ سی‌سی", "ظرف کریستالی کیک گنبدی", "ظرف تک‌نفره چیزکیک", "لیوان شات دسر پلاستیکی"],
+      },
+      {
+        heading: "جعبه و زیرکیکی",
+        items: ["جعبه کیک شفاف طلق‌دار", "جعبه شیرینی و ماکارون", "زیرکیکی طلایی و سفید", "جعبه کاپ‌کیک ۶ و ۱۲ عددی"],
+      },
+      {
+        heading: "لوازم بسته‌بندی",
+        items: ["سلفون و کیسه زیپ‌کیپ", "روبان و لیبل قنادی", "کاغذ روغنی و کپسول مافین", "بسته‌بندی کارتنی عمده"],
+      },
+    ],
+  },
+  {
+    key: "molds",
+    label: "قالب پخت و ابزار دکوراتیو",
+    slug: "baking-molds",
+    icon: Cake,
+    title: "همه محصولات قالب پخت و ابزار دکوراتیو",
+    featured: {
+      title: "قالب سیلیکونی موس‌کیک ۶ خانه فرانسوی",
+      price: "۳۴۰,۰۰۰ تومان",
+      img: STITCH_IMAGES.molds,
+      href: "/products?category=baking-molds",
+    },
+    groups: [
+      {
+        heading: "قالب‌های سیلیکونی",
+        items: ["قالب موس‌کیک فرانسوی", "قالب شکلات و بن‌بن", "قالب کاپ‌کیک و مافین", "قالب حروف و اعداد"],
+      },
+      {
+        heading: "قالب فلزی و کمربندی",
+        items: ["قالب کمربندی گالوانیزه", "قالب تارت کف‌جدا", "رینگ استیل کیک‌پزی", "سینی رولت و شیرینی"],
+      },
+      {
+        heading: "دکوراتیو و تم تولد",
+        items: ["تاپر کیک پلکسی", "شمع عددی و وارمر", "کاتر فشاری فوندانت", "استنسیل و مهر بیسکویت"],
+      },
+    ],
+  },
+  {
+    key: "tools",
+    label: "تجهیزات کارگاهی و همزن",
+    slug: "decorating-tools",
+    icon: Utensils,
+    title: "همه محصولات تجهیزات کارگاهی و همزن",
+    featured: {
+      title: "ست ۲۴ عددی ماسوره استیل + قیف سیلیکونی",
+      price: "۲۶۵,۰۰۰ تومان",
+      img: STITCH_IMAGES.nozzles,
+      href: "/products?category=decorating-tools",
+    },
+    groups: [
+      {
+        heading: "ابزار خامه‌کشی",
+        items: ["صفحه گردان آلومینیومی", "ست ماسوره استیل بدون درز", "پالت زاویه‌دار و کاردک", "قیف یک‌بارمصرف و سیلیکونی"],
+      },
+      {
+        heading: "اندازه‌گیری و کنترل",
+        items: ["ترازوی دیجیتال دقیق", "دماسنج شکلات و فر", "پیمانه و قاشق اندازه‌گیری", "الک تمام استیل"],
+      },
+      {
+        heading: "ابزار کارگاهی",
+        items: ["تور خنک‌کننده کیک", "مت سیلیکونی ماکارون", "وردنه استیل و فوندانت", "ارّه برش لایه کیک"],
+      },
+    ],
+  },
+];
+
 export function DigikalaHeader() {
   const {
     lang,
@@ -45,7 +189,6 @@ export function DigikalaHeader() {
     t,
     user,
     cartCount,
-    categories,
     company,
     loginOpen,
     setLoginOpen,
@@ -59,8 +202,9 @@ export function DigikalaHeader() {
   const [searchResults, setSearchResults] = useState<QuickSearchItem[]>([]);
   const [searchFocused, setSearchFocused] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
+  const [activeCatKey, setActiveCatKey] = useState("raw");
 
-  // Stitch OTP Login Modal State (Retail vs B2B Confectionery)
+  // Stitch OTP Login Modal State
   const [authMode, setAuthMode] = useState<"retail" | "b2b">("retail");
   const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
   const [phoneInput, setPhoneInput] = useState("");
@@ -87,11 +231,11 @@ export function DigikalaHeader() {
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/login")) return null;
 
-  const parents = categories.filter((c) => !c.parent_id);
   const primaryPhone = company?.phones?.[0] || "021-55678900";
   const announcement = company
     ? pickLang(company as unknown as Record<string, unknown>, "announcement", lang)
     : "ارسال فوری ۲ ساعته در تهران و کرج برای سفارش‌های بالای ۲ میلیون تومان";
+  const activeMega = MEGAMENU_DATA.find((m) => m.key === activeCatKey) || MEGAMENU_DATA[0];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +298,7 @@ export function DigikalaHeader() {
 
   return (
     <>
-      {/* Stitch Top Announcement Bar (Espresso Chocolate #3B1D0E) */}
+      {/* Stitch v2 Top Announcement Bar (Espresso Chocolate #3B1D0E) */}
       <div className="no-print bg-espresso-chocolate text-on-espresso-chocolate text-xs">
         <div className="max-w-7xl mx-auto px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -166,18 +310,11 @@ export function DigikalaHeader() {
             <a
               href={`tel:${primaryPhone.replace(/[^0-9+]/g, "")}`}
               className="inline-flex items-center gap-1.5 font-semibold hover:underline tabular-nums"
-              dir="ltr"
             >
               <Phone className="w-3.5 h-3.5 text-saffron-caramel" />
-              <span>{primaryPhone}</span>
+              <span>مشاوره و فروش:</span>
+              <span dir="ltr">{primaryPhone}</span>
             </a>
-
-            <Link
-              href="/wholesale"
-              className="hidden sm:inline-flex items-center gap-1 bg-club-violet text-on-club-violet px-3 py-0.5 rounded-full font-bold text-[11px] hover:opacity-95"
-            >
-              باشگاه قنادان فعال است
-            </Link>
 
             {/* Bilingual / Trilingual Switcher */}
             <div className="flex items-center gap-1 bg-white/10 rounded-md px-1.5 py-0.5">
@@ -206,12 +343,14 @@ export function DigikalaHeader() {
         </div>
       </div>
 
-      {/* Stitch Sticky Dual-Row Digikala Header */}
-      <header className="no-print sticky top-0 z-40 bg-light-surface border-b border-light-outline-variant shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      {/* Stitch v2 Sticky Dual-Row Digikala Header */}
+      <header
+        className="no-print sticky top-0 z-40 bg-light-surface border-b border-light-outline-variant shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+        onMouseLeave={() => setMegaOpen(false)}
+      >
         {/* Tier 1: Brand + Search + Auth + Cart */}
         <div className="max-w-7xl mx-auto px-4 lg:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 lg:gap-5 flex-1 min-w-0">
-            {/* Stitch Brand Mark */}
             <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
               <div className="w-10 h-10 rounded-lg bg-saffron-caramel text-on-saffron-caramel flex items-center justify-center font-extrabold text-base tracking-tight">
                 GP
@@ -226,7 +365,7 @@ export function DigikalaHeader() {
               </div>
             </Link>
 
-            {/* Stitch Searchbar (#F0F0F1) with Live Instant Dropdown */}
+            {/* Searchbar (#F0F0F1) */}
             <div className="relative flex-1 max-w-2xl">
               <form
                 onSubmit={handleSearchSubmit}
@@ -292,17 +431,17 @@ export function DigikalaHeader() {
             </div>
           </div>
 
-          {/* Stitch Global Actions */}
+          {/* Global Actions */}
           <div className="flex items-center gap-2.5 shrink-0">
             {user ? (
               <Link
                 href="/account"
                 className="inline-flex items-center gap-2 bg-light-surface border border-light-outline-variant text-light-on-surface px-3 py-2 rounded-lg hover:bg-light-surface-container transition-colors text-xs font-bold"
               >
-                <Store className="w-4 h-4 text-club-violet" />
+                <Store className="w-4 h-4 text-light-primary" />
                 <span className="hidden sm:inline max-w-[110px] truncate">{user.full_name || user.phone}</span>
                 {tierInfo && (
-                  <span className="hidden lg:inline px-2 py-0.5 rounded-full text-[10px] bg-violet-tint text-club-violet font-bold">
+                  <span className="hidden lg:inline px-2 py-0.5 rounded-full text-[10px] bg-saffron-tint text-light-primary font-bold">
                     {lang === "fa" ? tierInfo.fa : tierInfo.en}
                   </span>
                 )}
@@ -332,60 +471,24 @@ export function DigikalaHeader() {
           </div>
         </div>
 
-        {/* Tier 2: Category MegaMenu & Quick Links */}
-        <nav
-          aria-label="منوی اصلی فروشگاه"
-          className="hidden md:block border-t border-light-outline-variant bg-light-surface"
-        >
+        {/* Tier 2: Stitch v2 Navigation Bar + Full-Width MegaMenu (_14) */}
+        <nav aria-label="منوی اصلی فروشگاه" className="hidden md:block relative border-t border-light-outline-variant bg-light-surface">
           <div className="max-w-7xl mx-auto px-4 lg:px-6 py-2 flex items-center justify-between gap-4 text-[13px]">
             <div className="flex items-center gap-5">
-              {/* MegaMenu Trigger */}
-              <div
-                className="relative"
+              <button
+                type="button"
                 onMouseEnter={() => setMegaOpen(true)}
-                onMouseLeave={() => setMegaOpen(false)}
+                onClick={() => setMegaOpen((v) => !v)}
+                aria-expanded={megaOpen}
+                className={`flex items-center gap-1.5 font-bold py-1 transition-colors ${
+                  megaOpen
+                    ? "text-light-primary border-b-2 border-light-primary"
+                    : "text-light-on-surface hover:text-light-primary"
+                }`}
               >
-                <button
-                  onClick={() => setMegaOpen((v) => !v)}
-                  className="flex items-center gap-1.5 font-bold text-light-on-surface hover:text-light-primary transition-colors py-1"
-                >
-                  <Menu className="w-4 h-4" />
-                  <span>{t("categories")}</span>
-                </button>
-
-                {megaOpen && (
-                  <div className="absolute top-full right-0 w-[640px] max-w-[92vw] bg-light-surface border border-light-outline-variant rounded-xl shadow-xl p-5 grid grid-cols-2 lg:grid-cols-3 gap-4 z-50">
-                    {parents.map((p) => {
-                      const children = categories.filter((c) => c.parent_id === p.id);
-                      return (
-                        <div key={p.id} className="space-y-2">
-                          <Link
-                            href={`/products?category=${p.slug}`}
-                            onClick={() => setMegaOpen(false)}
-                            className="flex items-center gap-1.5 font-bold text-light-on-surface hover:text-light-primary text-xs pb-1.5 border-b border-light-outline-variant"
-                          >
-                            <span>{p.icon}</span>
-                            <span>{pickLang(p as unknown as Record<string, unknown>, "name", lang)}</span>
-                          </Link>
-                          <ul className="space-y-1.5">
-                            {children.map((ch) => (
-                              <li key={ch.id}>
-                                <Link
-                                  href={`/products?category=${ch.slug}`}
-                                  onClick={() => setMegaOpen(false)}
-                                  className="text-xs text-light-on-surface-variant hover:text-light-primary block"
-                                >
-                                  {pickLang(ch as unknown as Record<string, unknown>, "name", lang)}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                <Menu className="w-4 h-4" />
+                <span>دسته‌بندی کالاها</span>
+              </button>
 
               <span className="h-4 w-px bg-light-outline-variant" />
 
@@ -406,30 +509,37 @@ export function DigikalaHeader() {
               </Link>
 
               <Link
-                href="/wholesale"
-                className={`flex items-center gap-1 font-bold transition-colors ${
-                  pathname === "/wholesale"
-                    ? "text-club-violet border-b-2 border-club-violet pb-0.5"
-                    : "text-club-violet hover:underline"
+                href="/affiliate"
+                className={`flex items-center gap-1 transition-colors py-1 ${
+                  pathname === "/affiliate"
+                    ? "font-extrabold text-light-primary border-b-2 border-light-primary"
+                    : "font-bold text-light-primary hover:underline"
                 }`}
               >
-                <Award className="w-4 h-4" />
-                <span>باشگاه قنادان (عمده)</span>
-              </Link>
-
-              <Link
-                href="/affiliate"
-                className="flex items-center gap-1 text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
-              >
-                <Handshake className="w-4 h-4 text-light-tertiary" />
+                <Handshake className="w-4 h-4" />
                 <span>همکاری در فروش</span>
               </Link>
 
               <Link
-                href="/contact"
-                className="text-light-on-surface-variant hover:text-light-primary font-medium transition-colors"
+                href="/about"
+                className={`transition-colors py-1 ${
+                  pathname === "/about"
+                    ? "font-extrabold text-light-primary border-b-2 border-light-primary"
+                    : "text-light-on-surface-variant hover:text-light-primary font-medium"
+                }`}
               >
-                تماس و نقشه نشان
+                درباره ما
+              </Link>
+
+              <Link
+                href="/contact"
+                className={`transition-colors py-1 ${
+                  pathname === "/contact"
+                    ? "font-extrabold text-light-primary border-b-2 border-light-primary"
+                    : "text-light-on-surface-variant hover:text-light-primary font-medium"
+                }`}
+              >
+                تماس با ما
               </Link>
             </div>
 
@@ -441,10 +551,137 @@ export function DigikalaHeader() {
               <span>ارسال به تهران، منطقه ۱۲ (بازار)</span>
             </Link>
           </div>
+
+          {/* Stitch _14 Full-Width Interactive 3-Column Digikala MegaMenu */}
+          {megaOpen && (
+            <div className="absolute right-0 left-0 top-full bg-light-surface border-t border-b border-light-outline-variant shadow-xl z-50">
+              <div className="max-w-7xl mx-auto px-4 lg:px-6 py-4">
+                <div className="bg-light-surface border border-light-outline-variant rounded-xl overflow-hidden grid grid-cols-12">
+                  {/* Right Rail: Main Categories + Sales Partnership CTA */}
+                  <aside className="col-span-3 bg-light-surface-low border-l border-light-outline-variant p-3 flex flex-col gap-1">
+                    {MEGAMENU_DATA.map((cat) => {
+                      const Icon = cat.icon;
+                      const active = cat.key === activeMega.key;
+                      return (
+                        <button
+                          key={cat.key}
+                          type="button"
+                          onMouseEnter={() => setActiveCatKey(cat.key)}
+                          onClick={() => {
+                            setMegaOpen(false);
+                            router.push(`/products?category=${cat.slug}`);
+                          }}
+                          className={`flex items-center justify-between p-2.5 rounded-lg text-xs transition ${
+                            active
+                              ? "bg-light-surface text-light-primary border border-light-outline-variant font-extrabold"
+                              : "text-light-on-surface hover:bg-light-surface font-medium"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Icon className={`w-4 h-4 ${active ? "text-light-primary" : "text-light-on-surface-variant"}`} />
+                            <span>{cat.label}</span>
+                          </span>
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                      );
+                    })}
+
+                    <div className="border-t border-light-outline-variant mt-2 pt-2.5">
+                      <Link
+                        href="/affiliate"
+                        onClick={() => setMegaOpen(false)}
+                        className="flex items-center justify-between p-2.5 rounded-lg bg-saffron-tint text-light-primary font-bold text-xs hover:opacity-90"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Handshake className="w-4 h-4" />
+                          <span>پنل همکاری در فروش</span>
+                        </span>
+                        <ArrowLeft className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </aside>
+
+                  {/* Center: 3-Column Subcategories Grid */}
+                  <div className="col-span-6 p-5 flex flex-col gap-4">
+                    <div className="flex items-center justify-between border-b border-light-outline-variant pb-2.5">
+                      <span className="font-extrabold text-base text-light-on-surface">{activeMega.title}</span>
+                      <Link
+                        href={`/products?category=${activeMega.slug}`}
+                        onClick={() => setMegaOpen(false)}
+                        className="flex items-center gap-0.5 text-xs font-bold text-light-tertiary hover:underline"
+                      >
+                        <span>مشاهده همه</span>
+                        <ChevronLeft className="w-4 h-4" />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-5">
+                      {activeMega.groups.map((grp) => (
+                        <div key={grp.heading} className="flex flex-col gap-2">
+                          <span className="text-xs font-extrabold text-light-primary border-r-2 border-light-primary pr-2">
+                            {grp.heading}
+                          </span>
+                          {grp.items.map((sub) => (
+                            <Link
+                              key={sub}
+                              href={`/products?q=${encodeURIComponent(sub)}`}
+                              onClick={() => setMegaOpen(false)}
+                              className="text-xs text-light-on-surface-variant hover:text-light-primary"
+                            >
+                              {sub}
+                            </Link>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Left: Featured Bestseller + Sales Partnership Card */}
+                  <div className="col-span-3 p-4 bg-light-surface-low border-r border-light-outline-variant flex flex-col justify-between gap-3">
+                    <Link
+                      href={activeMega.featured.href}
+                      onClick={() => setMegaOpen(false)}
+                      className="flex flex-col gap-1.5 group"
+                    >
+                      <div className="w-full h-32 rounded-lg overflow-hidden border border-light-outline-variant bg-light-surface">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={activeMega.featured.img}
+                          alt={activeMega.featured.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </div>
+                      <span className="text-[11px] font-bold text-light-tertiary">پرفروش‌ترین این دسته</span>
+                      <span className="text-xs font-bold text-light-on-surface group-hover:text-light-primary">
+                        {activeMega.featured.title}
+                      </span>
+                      <span className="text-sm font-extrabold text-light-primary tabular-nums">
+                        {activeMega.featured.price}
+                      </span>
+                    </Link>
+
+                    <div className="bg-light-surface border border-light-outline-variant rounded-lg p-3 flex flex-col gap-1">
+                      <span className="text-xs font-extrabold text-light-on-surface">همکاری در فروش و تامین</span>
+                      <span className="text-[11px] text-light-on-surface-variant leading-5">
+                        محصولات خود را بدون واسطه بفروشید یا نماینده فروش شوید.
+                      </span>
+                      <Link
+                        href="/affiliate"
+                        onClick={() => setMegaOpen(false)}
+                        className="text-xs font-bold text-light-primary hover:underline pt-1"
+                      >
+                        شروع همکاری ←
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </nav>
       </header>
 
-      {/* Mobile Bottom Navigation Bar (Stitch Mobile _2/_5/_10/_12) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-light-surface border-t border-light-outline-variant h-14 grid grid-cols-5 text-[10px] font-bold">
         <Link
           href="/"
@@ -465,13 +702,13 @@ export function DigikalaHeader() {
           <span>دسته‌ها</span>
         </Link>
         <Link
-          href="/wholesale"
+          href="/affiliate"
           className={`flex flex-col items-center justify-center gap-0.5 ${
-            pathname === "/wholesale" ? "text-club-violet" : "text-light-on-surface-variant"
+            pathname === "/affiliate" ? "text-light-primary" : "text-light-on-surface-variant"
           }`}
         >
-          <Award className="w-5 h-5" />
-          <span>باشگاه قنادان</span>
+          <Handshake className="w-5 h-5" />
+          <span>همکاری</span>
         </Link>
         <Link
           href="/cart"
@@ -516,14 +753,13 @@ export function DigikalaHeader() {
               <span className="font-extrabold text-lg text-light-on-surface">{t("brand")}</span>
             </div>
 
-            {/* Retail vs B2B Account Type Switch (Exact Stitch _13) */}
             <div className="grid grid-cols-2 gap-1.5 bg-light-surface-low p-1 rounded-xl border border-light-outline-variant mb-5">
               <button
                 type="button"
                 onClick={() => setAuthMode("retail")}
                 className={`py-2 rounded-lg text-xs font-bold transition ${
                   authMode === "retail"
-                    ? "bg-light-surface text-light-on-surface border border-light-outline-variant shadow-xs"
+                    ? "bg-light-surface text-light-on-surface border border-light-outline-variant"
                     : "text-light-on-surface-variant"
                 }`}
               >

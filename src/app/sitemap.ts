@@ -8,7 +8,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: baseUrl, lastModified: new Date(), priority: 1.0 },
     { url: `${baseUrl}/products`, lastModified: new Date(), priority: 0.9 },
-    { url: `${baseUrl}/affiliate`, lastModified: new Date(), priority: 0.8 },
+    { url: `${baseUrl}/wholesale`, lastModified: new Date(), priority: 0.85 },
+    { url: `${baseUrl}/affiliate`, lastModified: new Date(), priority: 0.85 },
+    { url: `${baseUrl}/about`, lastModified: new Date(), priority: 0.8 },
     { url: `${baseUrl}/contact`, lastModified: new Date(), priority: 0.8 },
   ];
 
