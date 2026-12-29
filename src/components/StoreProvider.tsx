@@ -39,6 +39,17 @@ export interface CategoryItem {
   sort_order: number;
 }
 
+export interface BrandItem {
+  id: number;
+  slug: string;
+  name_fa: string;
+  logo_url: string;
+  website_url: string;
+  description_fa: string;
+  is_featured: boolean;
+  sort_order: number;
+}
+
 export interface CompanyInfo {
   brand_fa: string;
   brand_tr: string;
@@ -61,9 +72,13 @@ export interface CompanyInfo {
   about_fa: string;
   about_tr: string;
   about_en: string;
+  announcement_enabled?: boolean;
+  announcement_link?: string;
   announcement_fa: string;
   announcement_tr: string;
   announcement_en: string;
+  amazing_section_enabled?: boolean;
+  amazing_source?: string; // "discounted" | "amazing" | category slug
   second_language: "tr" | "en";
   card_to_card_number: string;
   card_to_card_owner: string;
@@ -72,6 +87,18 @@ export interface CompanyInfo {
   enable_online_gateway: boolean;
   enable_in_store_pickup: boolean;
 }
+
+export const TABRIZ_EXPRESS_CITIES = [
+  "تبریز",
+  "سهند",
+  "آذرشهر",
+  "اسکو",
+  "مرند",
+  "مراغه",
+  "بناب",
+  "اردبیل",
+  "ارومیه",
+];
 
 interface StoreContextType {
   lang: Lang;
@@ -87,7 +114,13 @@ interface StoreContextType {
   clearCart: () => void;
   cartCount: number;
   categories: CategoryItem[];
+  brands: BrandItem[];
   company: CompanyInfo | null;
+  selectedCity: string;
+  setSelectedCity: (city: string) => void;
+  cityModalOpen: boolean;
+  setCityModalOpen: (v: boolean) => void;
+  isTabrizExpressCity: boolean;
   affiliateRef: string;
   setAffiliateRef: (code: string) => void;
   loginOpen: boolean;
@@ -102,7 +135,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [brands, setBrands] = useState<BrandItem[]>([]);
   const [company, setCompany] = useState<CompanyInfo | null>(null);
+  const [selectedCity, setSelectedCityState] = useState<string>("");
+  const [cityModalOpen, setCityModalOpen] = useState(false);
   const [affiliateRef, setAffiliateRefState] = useState("");
   const [loginOpen, setLoginOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -121,6 +157,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setSelectedCity = useCallback(
+    (city: string) => {
+      setSelectedCityState(city);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("gp_city", city);
+      }
+      if (city) {
+        const fast = TABRIZ_EXPRESS_CITIES.includes(city);
+        showToast(
+          fast
+            ? `⚡ شهر «${city}» انتخاب شد — تحویل ۳ ساعته برای شما فعال شد!`
+            : `شهر «${city}» به عنوان مقصد ارسال انتخاب شد`
+        );
+      }
+    },
+    [showToast]
+  );
+
   const refreshUser = useCallback(async () => {
     try {
       const r = await fetch("/api/auth/me");
@@ -138,15 +192,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   useEffect(() => {
-    // Load local preferences
     const savedLang = (localStorage.getItem("gp_lang") as Lang) || "fa";
     setLang(savedLang);
+    const savedCity = localStorage.getItem("gp_city") || "";
+    if (savedCity) setSelectedCityState(savedCity);
+
     try {
       const savedCart = JSON.parse(localStorage.getItem("gp_cart") || "[]");
       if (Array.isArray(savedCart)) setCart(savedCart);
     } catch {}
 
-    // Capture affiliate ?ref=CODE from URL
     const params = new URLSearchParams(window.location.search);
     const refParam = params.get("ref");
     if (refParam) {
@@ -162,6 +217,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((r) => r.json())
       .then((d) => {
         if (d.categories) setCategories(d.categories);
+        if (d.brands) setBrands(d.brands);
         if (d.settings?.company_info) setCompany(d.settings.company_info);
         if (d.user) setUser(d.user);
       })
@@ -209,6 +265,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback((k: string) => DICT[lang]?.[k] || DICT.fa[k] || k, [lang]);
 
   const cartCount = cart.reduce((acc, x) => acc + x.qty, 0);
+  const isTabrizExpressCity = TABRIZ_EXPRESS_CITIES.includes(selectedCity);
 
   return (
     <StoreContext.Provider
@@ -226,7 +283,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         cartCount,
         categories,
+        brands,
         company,
+        selectedCity,
+        setSelectedCity,
+        cityModalOpen,
+        setCityModalOpen,
+        isTabrizExpressCity,
         affiliateRef,
         setAffiliateRef,
         loginOpen,
@@ -236,7 +299,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {toastMsg && (
-        <div className="fixed bottom-20 md:bottom-6 left-4 z-[9999] bg-dk-main text-white border-r-4 border-brand-primary px-4 py-3 rounded-lg shadow-xl text-xs md:text-sm font-bold animate-bounce">
+        <div className="fixed bottom-20 md:bottom-6 right-4 z-[9999] bg-espresso-chocolate text-white border-r-4 border-saffron-caramel px-4 py-3 rounded-lg shadow-xl text-xs md:text-sm font-bold">
           {toastMsg}
         </div>
       )}

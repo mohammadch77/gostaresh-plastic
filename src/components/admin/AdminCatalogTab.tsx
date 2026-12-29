@@ -8,11 +8,12 @@ import {
   X,
   FileSpreadsheet,
   Flame,
+  Zap,
   ChevronRight,
   ChevronLeft,
   Database,
 } from "lucide-react";
-import { AdminVariantItem } from "./AdminTypes";
+import { AdminBrand, AdminVariantItem } from "./AdminTypes";
 
 interface CategoryOption {
   id: number;
@@ -33,10 +34,12 @@ interface RowEdit {
   wholesale_price: number | null;
   stock: number;
   is_amazing: boolean;
+  express_tabriz: boolean;
 }
 
 export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
   const [items, setItems] = useState<AdminVariantItem[]>([]);
+  const [brands, setBrands] = useState<AdminBrand[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
@@ -44,13 +47,13 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
   const [edits, setEdits] = useState<Record<number, RowEdit>>({});
   const [saving, setSaving] = useState(false);
 
-  // Add Product Modal
   const [showAdd, setShowAdd] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newProd, setNewProd] = useState({
     title_fa: "",
     title_tr: "",
     title_en: "",
+    brand: "گسترش پلاستیک",
     sku: "",
     category_id: "",
     variant_label: "بسته استاندارد ۱ کیلویی",
@@ -59,6 +62,8 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
     stock: "25",
     expiry_date: "",
     emoji_visual: "🧁",
+    express_tabriz: true,
+    tabriz_express_note: "تحویل ۳ ساعته ویژه تبریز",
     description_fa: "",
   });
 
@@ -67,11 +72,18 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
     try {
       const sp = new URLSearchParams({ page: String(page), limit: "30" });
       if (q.trim()) sp.set("q", q.trim());
-      const res = await fetch(`/api/admin/products?${sp.toString()}`);
+      const [res, brRes] = await Promise.all([
+        fetch(`/api/admin/products?${sp.toString()}`),
+        fetch("/api/admin/brands"),
+      ]);
       if (res.ok) {
         const d = await res.json();
         setItems(d.items || []);
         setTotal(d.total || 0);
+      }
+      if (brRes.ok) {
+        const bd = await brRes.json();
+        setBrands(bd.brands || []);
       }
     } finally {
       setLoading(false);
@@ -92,6 +104,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
         wholesale_price: item.wholesale_price ? Number(item.wholesale_price) : null,
         stock: Number(item.stock),
         is_amazing: Boolean(item.is_amazing),
+        express_tabriz: Boolean(item.express_tabriz),
       }
     );
   };
@@ -116,7 +129,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
       });
       const d = await res.json();
       if (res.ok) {
-        showToast(`${d.updatedCount} ردیف قیمت و موجودی با موفقیت ذخیره شد`);
+        showToast(`${d.updatedCount} ردیف قیمت، موجودی و ارسال سریع تبریز ذخیره شد`);
         setEdits({});
         loadProducts();
         onChanged();
@@ -151,6 +164,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
           title_fa: "",
           title_tr: "",
           title_en: "",
+          brand: "گسترش پلاستیک",
           sku: "",
           category_id: "",
           variant_label: "بسته استاندارد ۱ کیلویی",
@@ -159,6 +173,8 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
           stock: "25",
           expiry_date: "",
           emoji_visual: "🧁",
+          express_tabriz: true,
+          tabriz_express_note: "تحویل ۳ ساعته ویژه تبریز",
           description_fa: "",
         });
         loadProducts();
@@ -175,17 +191,16 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Header & Controls */}
       <div className="bg-white border border-dk-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-base font-extrabold text-dk-main flex items-center gap-2">
-            میز مدیریت سریع کالا، تنوع قیمت و موجودی
+            میز مدیریت سریع کالا، تنوع قیمت، موجودی و ارسال ۳ ساعته تبریز
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary inline-flex items-center gap-1">
               <Database className="w-3 h-3" /> ظرفیت ۱۰٬۰۰۰+ محصول
             </span>
           </h1>
           <p className="text-xs text-dk-muted mt-0.5">
-            تغییر قیمت تکی، قیمت عمده، موجودی انبار و وضعیت پیشنهاد شگفت‌انگیز به‌صورت گروهی در یک جدول
+            تغییر قیمت تکی، عمده، موجودی، وضعیت شگفت‌انگیز و تیک تحویل ۳ ساعته تبریز در یک جدول
           </p>
         </div>
 
@@ -215,7 +230,6 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
         </div>
       </div>
 
-      {/* Search Bar */}
       <div className="bg-white border border-dk-border rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[240px] max-w-md">
           <Search className="w-4 h-4 text-dk-muted absolute right-3 top-1/2 -translate-y-1/2" />
@@ -225,7 +239,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
               setQ(e.target.value);
               setPage(1);
             }}
-            placeholder="جستجوی سریع با نام محصول، SKU یا کد تنوع..."
+            placeholder="جستجوی سریع با نام محصول، برند یا SKU..."
             className="w-full bg-dk-surface rounded-xl pr-9 pl-3 py-2 text-xs text-dk-main outline-none focus:ring-2 focus:ring-brand-primary/30"
           />
         </div>
@@ -235,18 +249,17 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
         </div>
       </div>
 
-      {/* Bulk Spreadsheet Table */}
       <div className="bg-white border border-dk-border rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-dk-bg text-dk-muted border-b border-dk-borderLight">
               <tr>
-                <th className="text-right py-3 px-3 font-bold">محصول و تنوع</th>
-                <th className="text-right py-3 px-3 font-bold">دسته / SKU</th>
-                <th className="text-right py-3 px-3 font-bold">قیمت مصرف‌کننده (تومان)</th>
-                <th className="text-right py-3 px-3 font-bold">قیمت عمده قنادان (تومان)</th>
-                <th className="text-right py-3 px-3 font-bold">موجودی انبار</th>
+                <th className="text-right py-3 px-3 font-bold">محصول و برند</th>
+                <th className="text-right py-3 px-3 font-bold">قیمت مصرف‌کننده</th>
+                <th className="text-right py-3 px-3 font-bold">قیمت عمده</th>
+                <th className="text-right py-3 px-3 font-bold">موجودی</th>
                 <th className="text-center py-3 px-3 font-bold">شگفت‌انگیز</th>
+                <th className="text-center py-3 px-3 font-bold">۳ ساعته تبریز</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-dk-borderLight">
@@ -256,47 +269,24 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                     در حال بارگذاری فهرست کالاها...
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-10 text-center text-dk-muted">
-                    کالایی با این جستجو یافت نشد.
-                  </td>
-                </tr>
               ) : (
                 items.map((item) => {
                   const row = getRow(item);
                   const isDirty = Boolean(edits[item.variant_id]);
                   return (
-                    <tr
-                      key={item.variant_id}
-                      className={isDirty ? "bg-amber-50/50" : "hover:bg-dk-bg/50"}
-                    >
+                    <tr key={item.variant_id} className={isDirty ? "bg-amber-50/50" : "hover:bg-dk-bg/50"}>
                       <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xl w-8 h-8 rounded-lg bg-dk-surface flex items-center justify-center shrink-0">
-                            {item.emoji_visual || "🧁"}
-                          </span>
-                          <div>
-                            <div className="font-bold text-dk-main">{item.title_fa}</div>
-                            <div className="text-[11px] text-dk-muted">
-                              تنوع: {item.label_fa}
-                              {item.expiry_date && (
-                                <span className="mr-2 text-rose-600">• انقضا: {item.expiry_date}</span>
-                              )}
-                            </div>
-                          </div>
+                        <div className="font-bold text-dk-main">{item.title_fa}</div>
+                        <div className="text-[11px] text-dk-muted">
+                          برند: <strong className="text-dk-body">{item.brand || "گسترش پلاستیک"}</strong> • تنوع: {item.label_fa}
                         </div>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="text-dk-body font-medium">{item.category_fa || "عمومی"}</div>
-                        <div className="text-[11px] text-dk-muted font-mono">{item.variant_sku}</div>
                       </td>
                       <td className="py-2.5 px-3">
                         <input
                           type="number"
                           value={row.price}
                           onChange={(e) => patchRow(item, { price: Number(e.target.value) })}
-                          className="w-32 border border-dk-border rounded-lg px-2.5 py-1.5 text-xs font-bold text-dk-main bg-white focus:border-brand-primary outline-none"
+                          className="w-28 border border-dk-border rounded-lg px-2 py-1.5 text-xs font-bold text-dk-main bg-white"
                         />
                       </td>
                       <td className="py-2.5 px-3">
@@ -309,7 +299,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                               wholesale_price: e.target.value ? Number(e.target.value) : null,
                             })
                           }
-                          className="w-32 border border-dk-border rounded-lg px-2.5 py-1.5 text-xs font-bold text-violet-700 bg-white focus:border-brand-pro outline-none"
+                          className="w-28 border border-dk-border rounded-lg px-2 py-1.5 text-xs font-bold text-violet-700 bg-white"
                         />
                       </td>
                       <td className="py-2.5 px-3">
@@ -317,7 +307,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                           type="number"
                           value={row.stock}
                           onChange={(e) => patchRow(item, { stock: Number(e.target.value) })}
-                          className={`w-20 border rounded-lg px-2.5 py-1.5 text-xs font-extrabold outline-none ${
+                          className={`w-18 border rounded-lg px-2 py-1.5 text-xs font-extrabold ${
                             row.stock <= 5
                               ? "border-rose-300 bg-rose-50 text-rose-700"
                               : "border-dk-border bg-white text-dk-main"
@@ -328,14 +318,28 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                         <button
                           type="button"
                           onClick={() => patchRow(item, { is_amazing: !row.is_amazing })}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                             row.is_amazing
-                              ? "bg-brand-primary text-white border-brand-primary"
-                              : "bg-white text-dk-muted border-dk-border hover:border-brand-primary"
+                              ? "bg-saffron-caramel text-white border-saffron-caramel"
+                              : "bg-white text-dk-muted border-dk-border"
                           }`}
                         >
                           <Flame className="w-3 h-3" />
                           {row.is_amazing ? "فعال" : "خیر"}
+                        </button>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => patchRow(item, { express_tabriz: !row.express_tabriz })}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                            row.express_tabriz
+                              ? "bg-amber-500 text-white border-amber-500"
+                              : "bg-white text-dk-muted border-dk-border"
+                          }`}
+                        >
+                          <Zap className="w-3 h-3" />
+                          {row.express_tabriz ? "فعال" : "خیر"}
                         </button>
                       </td>
                     </tr>
@@ -346,23 +350,20 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
           </table>
         </div>
 
-        {/* Pagination */}
         <div className="px-4 py-3 border-t border-dk-borderLight flex items-center justify-between text-xs">
-          <span className="text-dk-muted">
-            صفحه {page} از {totalPages}
-          </span>
+          <span className="text-dk-muted">صفحه {page} از {totalPages}</span>
           <div className="flex items-center gap-1.5">
             <button
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="p-1.5 rounded-lg border border-dk-border disabled:opacity-40 hover:bg-dk-bg"
+              className="p-1.5 rounded-lg border border-dk-border disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="p-1.5 rounded-lg border border-dk-border disabled:opacity-40 hover:bg-dk-bg"
+              className="p-1.5 rounded-lg border border-dk-border disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -370,12 +371,12 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
         </div>
       </div>
 
-      {/* Add Product Modal */}
+      {/* Add Product Modal with Brand Dropdown & Tabriz 3-Hour Express Checkbox */}
       {showAdd && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="px-5 py-4 border-b border-dk-borderLight flex items-center justify-between sticky top-0 bg-white">
-              <h3 className="font-extrabold text-sm text-dk-main">افزودن محصول جدید (پشتیبانی دوزبانه)</h3>
+              <h3 className="font-extrabold text-sm text-dk-main">افزودن محصول جدید (انتخاب برند و تحویل سریع تبریز)</h3>
               <button onClick={() => setShowAdd(false)} className="p-1 rounded-lg hover:bg-dk-surface">
                 <X className="w-4 h-4" />
               </button>
@@ -397,24 +398,30 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                   value={newProd.title_tr}
                   onChange={(e) => setNewProd({ ...newProd, title_tr: e.target.value })}
                   placeholder="12'li Silikon Muffin Kalıbı"
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none focus:border-brand-primary"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
                 />
               </div>
               <div>
-                <label className="block font-bold text-dk-main mb-1">عنوان انگلیسی (English)</label>
-                <input
-                  value={newProd.title_en}
-                  onChange={(e) => setNewProd({ ...newProd, title_en: e.target.value })}
-                  placeholder="12-Cup Silicone Muffin Mold"
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none focus:border-brand-primary"
-                />
+                <label className="block font-bold text-dk-main mb-1">برند محصول</label>
+                <select
+                  value={newProd.brand}
+                  onChange={(e) => setNewProd({ ...newProd, brand: e.target.value })}
+                  className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white font-bold"
+                >
+                  <option value="گسترش پلاستیک">گسترش پلاستیک</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.name_fa}>
+                      {b.name_fa}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold text-dk-main mb-1">دسته‌بندی</label>
                 <select
                   value={newProd.category_id}
                   onChange={(e) => setNewProd({ ...newProd, category_id: e.target.value })}
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none bg-white"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white"
                 >
                   <option value="">انتخاب دسته‌بندی...</option>
                   {categories.map((c) => (
@@ -430,8 +437,8 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                 <input
                   value={newProd.sku}
                   onChange={(e) => setNewProd({ ...newProd, sku: e.target.value })}
-                  placeholder="اختیاری (تولید خودکار)"
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none font-mono"
+                  placeholder="تولید خودکار"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2 font-mono"
                 />
               </div>
               <div>
@@ -441,8 +448,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                   type="number"
                   value={newProd.price}
                   onChange={(e) => setNewProd({ ...newProd, price: e.target.value })}
-                  placeholder="245000"
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2"
                 />
               </div>
               <div>
@@ -451,8 +457,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                   type="number"
                   value={newProd.wholesale_price}
                   onChange={(e) => setNewProd({ ...newProd, wholesale_price: e.target.value })}
-                  placeholder="210000"
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2"
                 />
               </div>
               <div>
@@ -460,7 +465,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                 <input
                   value={newProd.variant_label}
                   onChange={(e) => setNewProd({ ...newProd, variant_label: e.target.value })}
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2"
                 />
               </div>
               <div>
@@ -469,34 +474,35 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                   type="number"
                   value={newProd.stock}
                   onChange={(e) => setNewProd({ ...newProd, stock: e.target.value })}
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2"
                 />
               </div>
-              <div>
-                <label className="block font-bold text-dk-main mb-1">تاریخ انقضا (برای مواد غذایی)</label>
-                <input
-                  type="date"
-                  value={newProd.expiry_date}
-                  onChange={(e) => setNewProd({ ...newProd, expiry_date: e.target.value })}
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-dk-main mb-1">آیکون نمایشی</label>
-                <input
-                  value={newProd.emoji_visual}
-                  onChange={(e) => setNewProd({ ...newProd, emoji_visual: e.target.value })}
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none text-base"
-                />
+              <div className="sm:col-span-2 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                <label className="flex items-center gap-2 font-extrabold text-amber-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newProd.express_tabriz}
+                    onChange={(e) => setNewProd({ ...newProd, express_tabriz: e.target.checked })}
+                    className="w-4 h-4 accent-amber-500"
+                  />
+                  <span>⚡ این کالا شامل تحویل ۳ ساعته ویژه تبریز و حومه است</span>
+                </label>
+                {newProd.express_tabriz && (
+                  <input
+                    value={newProd.tabriz_express_note}
+                    onChange={(e) => setNewProd({ ...newProd, tabriz_express_note: e.target.value })}
+                    placeholder="توضیح شرایط ارسال تبریز (مثلاً ارسال رایگان یا تحویل زیر ۳ ساعت)"
+                    className="w-full border border-amber-300 bg-white rounded-lg px-3 py-1.5 text-xs"
+                  />
+                )}
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-bold text-dk-main mb-1">توضیحات و راهنمای مصرف محصول</label>
+                <label className="block font-bold text-dk-main mb-1">توضیحات و راهنمای مصرف</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={newProd.description_fa}
                   onChange={(e) => setNewProd({ ...newProd, description_fa: e.target.value })}
-                  placeholder="توضیحات تخصصی درباره کاربرد در قنادی، نگهداری و بسته‌بندی..."
-                  className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none"
+                  className="w-full border border-dk-border rounded-xl px-3 py-2"
                 />
               </div>
               <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
@@ -510,7 +516,7 @@ export function AdminCatalogTab({ categories, showToast, onChanged }: Props) {
                 <button
                   disabled={creating}
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-brand-primary text-white font-bold hover:bg-brand-primaryDark disabled:opacity-60"
+                  className="px-5 py-2 rounded-xl bg-brand-primary text-white font-bold hover:bg-brand-primaryDark"
                 >
                   {creating ? "در حال ثبت..." : "ثبت محصول در فروشگاه"}
                 </button>

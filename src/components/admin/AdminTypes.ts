@@ -62,9 +62,22 @@ export interface AdminVariantItem {
   brand: string | null;
   emoji_visual: string;
   is_amazing: boolean;
+  express_tabriz?: boolean;
+  tabriz_express_note?: string | null;
   expiry_date: string | null;
   description_fa: string | null;
   category_fa: string | null;
+}
+
+export interface AdminBrand {
+  id: number;
+  slug: string;
+  name_fa: string;
+  logo_url: string;
+  website_url: string;
+  description_fa: string;
+  is_featured: boolean;
+  sort_order: number;
 }
 
 export interface AdminOrderItem {

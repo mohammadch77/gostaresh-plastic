@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS products (
   is_amazing BOOLEAN NOT NULL DEFAULT FALSE,
   amazing_ends_at TIMESTAMPTZ,
   express_today BOOLEAN NOT NULL DEFAULT TRUE,
+  express_tabriz BOOLEAN NOT NULL DEFAULT FALSE,
+  tabriz_express_note TEXT NOT NULL DEFAULT '',
   rating_avg NUMERIC(3,2) NOT NULL DEFAULT 4.8,
   review_count INTEGER NOT NULL DEFAULT 0,
   sales_count INTEGER NOT NULL DEFAULT 0,

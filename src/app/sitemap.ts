@@ -15,12 +15,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const res = await query<{ slug: string; updated_at: Date }>(
-      `SELECT slug, updated_at FROM products WHERE is_active = TRUE ORDER BY id DESC LIMIT 1000`
-    );
+    const [prodRes, brandRes] = await Promise.all([
+      query<{ slug: string; updated_at: Date }>(
+        `SELECT slug, updated_at FROM products WHERE is_active = TRUE ORDER BY id DESC LIMIT 1000`
+      ),
+      query<{ slug: string }>(
+        `SELECT slug FROM brands ORDER BY sort_order ASC, id ASC LIMIT 200`
+      ).catch(() => ({ rows: [] as Array<{ slug: string }> })),
+    ]);
     return [
       ...staticPages,
-      ...res.rows.map((p) => ({
+      ...brandRes.rows.map((b) => ({
+        url: `${baseUrl}/brand/${b.slug}`,
+        lastModified: new Date(),
+        priority: 0.8,
+      })),
+      ...prodRes.rows.map((p) => ({
         url: `${baseUrl}/product/${p.slug}`,
         lastModified: p.updated_at || new Date(),
         priority: 0.85,

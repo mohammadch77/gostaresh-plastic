@@ -25,6 +25,7 @@ import { AdminOrdersTab } from "@/components/admin/AdminOrdersTab";
 import {
   AdminAffiliatesTab,
   AdminBotsTab,
+  AdminBrandsTab,
   AdminCouponsTab,
   AdminCustomersTab,
   AdminQrTab,
@@ -35,20 +36,21 @@ import { DashboardData, ROLE_LABELS } from "@/components/admin/AdminTypes";
 const NAV_ITEMS = [
   { id: "overview", label: "پیشخوان و داشبورد BI", icon: LayoutDashboard },
   { id: "catalog", label: "کالاها و قیمت گروهی", icon: Package },
+  { id: "brands", label: "محبوب‌ترین برندها", icon: Tag },
   { id: "orders", label: "سفارش‌ها و چاپ برچسب", icon: ShoppingBag },
   { id: "qr", label: "استودیوی کیوآرکد", icon: QrCode },
   { id: "customers", label: "رده‌بندی مشتریان و RBAC", icon: Users },
   { id: "affiliates", label: "همکاری در فروش", icon: Handshake },
   { id: "coupons", label: "کدهای تخفیف", icon: Tag },
   { id: "bots", label: "ربات تلگرام و بله", icon: Bot },
-  { id: "settings", label: "تنظیمات و توضیحات سایت", icon: Settings },
+  { id: "settings", label: "تنظیمات و نمایش بخش‌ها", icon: Settings },
 ];
 
 export default function AdminPage() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [settings, setSettings] = useState<Record<string, Record<string, unknown>>>({});
   const [categories, setCategories] = useState<
-    Array<{ id: number; name_fa: string; parent_id: number | null }>
+    Array<{ id: number; slug: string; name_fa: string; parent_id: number | null }>
   >([]);
   const [checking, setChecking] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
@@ -329,6 +331,7 @@ export default function AdminPage() {
           {activeTab === "catalog" && (
             <AdminCatalogTab categories={categories} showToast={showToast} onChanged={loadAll} />
           )}
+          {activeTab === "brands" && <AdminBrandsTab showToast={showToast} />}
           {activeTab === "orders" && (
             <AdminOrdersTab showToast={showToast} onChanged={loadAll} />
           )}
@@ -347,6 +350,7 @@ export default function AdminPage() {
           {activeTab === "settings" && (
             <AdminSettingsTab
               initialCompany={settings.company_info || {}}
+              categories={categories}
               showToast={showToast}
               onSaved={loadAll}
             />

@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   let where = "1=1";
   if (q) {
     params.push(`%${q}%`);
-    where = `(p.title_fa ILIKE $1 OR p.sku ILIKE $1 OR v.variant_sku ILIKE $1)`;
+    where = `(p.title_fa ILIKE $1 OR p.sku ILIKE $1 OR v.variant_sku ILIKE $1 OR p.brand ILIKE $1)`;
   }
 
   const [rows, totalRes] = await Promise.all([
@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
       `SELECT v.id AS variant_id, v.product_id, v.variant_sku, v.label_fa, v.price, v.compare_at_price,
               v.wholesale_price, v.wholesale_min_qty, v.stock,
               p.sku, p.slug, p.title_fa, p.title_tr, p.title_en, p.brand, p.emoji_visual,
-              p.is_amazing, p.expiry_date::text, p.description_fa, c.name_fa AS category_fa
+              p.is_amazing, p.express_tabriz, p.tabriz_express_note, p.expiry_date::text, p.description_fa,
+              c.name_fa AS category_fa
        FROM product_variants v
        JOIN products p ON p.id = v.product_id
        LEFT JOIN categories c ON c.id = p.category_id
@@ -38,7 +39,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items: rows.rows, total: totalRes.rows[0]?.c || 0, page, limit });
 }
 
-// Bulk update variant prices, wholesale prices, stock, or toggle Amazing deal
 export async function PATCH(req: NextRequest) {
   const admin = await requireAdmin(["super_admin", "warehouse"]);
   if (!admin) return NextResponse.json({ error: "دسترسی انباردار یا مدیر لازم است" }, { status: 403 });
@@ -80,11 +80,19 @@ export async function PATCH(req: NextRequest) {
           Number(u.variant_id),
         ]
       );
-      if (typeof u.is_amazing === "boolean" && u.product_id) {
-        await client.query(
-          `UPDATE products SET is_amazing = $1, amazing_ends_at = CASE WHEN $1 THEN NOW() + INTERVAL '48 hours' ELSE NULL END WHERE id = $2`,
-          [u.is_amazing, Number(u.product_id)]
-        );
+      if (u.product_id) {
+        if (typeof u.is_amazing === "boolean") {
+          await client.query(
+            `UPDATE products SET is_amazing = $1, amazing_ends_at = CASE WHEN $1 THEN NOW() + INTERVAL '48 hours' ELSE NULL END WHERE id = $2`,
+            [u.is_amazing, Number(u.product_id)]
+          );
+        }
+        if (typeof u.express_tabriz === "boolean") {
+          await client.query(
+            `UPDATE products SET express_tabriz = $1 WHERE id = $2`,
+            [u.express_tabriz, Number(u.product_id)]
+          );
+        }
       }
     }
 
@@ -99,7 +107,6 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// Create new product (supports 10,000+ catalog growth)
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(["super_admin", "warehouse"]);
   if (!admin) return NextResponse.json({ error: "دسترسی انباردار یا مدیر لازم است" }, { status: 403 });
@@ -108,6 +115,7 @@ export async function POST(req: NextRequest) {
   const titleFa = String(body.title_fa || "").trim();
   const titleTr = String(body.title_tr || "").trim();
   const titleEn = String(body.title_en || "").trim();
+  const brand = String(body.brand || "گسترش پلاستیک").trim();
   const sku = String(body.sku || `GP-${Date.now().toString().slice(-6)}`).trim().toUpperCase();
   const slug = String(body.slug || `item-${sku.toLowerCase()}-${Date.now().toString().slice(-4)}`);
   const categoryId = Number(body.category_id) || null;
@@ -118,6 +126,8 @@ export async function POST(req: NextRequest) {
   const descFa = String(body.description_fa || "").trim();
   const emoji = String(body.emoji_visual || "🧁").trim();
   const expiryDate = body.expiry_date ? String(body.expiry_date) : null;
+  const expressTabriz = Boolean(body.express_tabriz);
+  const tabrizNote = String(body.tabriz_express_note || "").trim();
 
   if (!titleFa || price <= 0) {
     return NextResponse.json({ error: "عنوان فارسی و قیمت معتبر الزامی است" }, { status: 400 });
@@ -127,9 +137,9 @@ export async function POST(req: NextRequest) {
   try {
     await client.query("BEGIN");
     const pRes = await client.query(
-      `INSERT INTO products (sku, slug, category_id, title_fa, title_tr, title_en, description_fa, emoji_visual, is_perishable, expiry_date)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [sku, slug, categoryId, titleFa, titleTr, titleEn, descFa, emoji, Boolean(expiryDate), expiryDate]
+      `INSERT INTO products (sku, slug, category_id, brand, title_fa, title_tr, title_en, description_fa, emoji_visual, is_perishable, expiry_date, express_tabriz, tabriz_express_note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+      [sku, slug, categoryId, brand, titleFa, titleTr, titleEn, descFa, emoji, Boolean(expiryDate), expiryDate, expressTabriz, tabrizNote]
     );
     await client.query(
       `INSERT INTO product_variants (product_id, variant_sku, label_fa, price, wholesale_price, stock, is_default)

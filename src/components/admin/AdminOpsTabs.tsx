@@ -17,10 +17,16 @@ import {
   Save,
   CheckCircle2,
   MapPin,
+  ExternalLink,
+  Pencil,
+  Megaphone,
+  Sparkles,
+  Award,
 } from "lucide-react";
 import { formatPrice, TIER_META } from "@/lib/i18n";
 import {
   AdminAffiliate,
+  AdminBrand,
   AdminCoupon,
   AdminCustomer,
   AdminStaff,
@@ -840,34 +846,287 @@ export function AdminBotsTab({
   );
 }
 
-/* ==================== 6. SITE SETTINGS, PHONES, NESHAN/BALE & DESCRIPTIONS ==================== */
+/* ==================== 6. BRANDS MANAGER (POPULAR BRANDS) ==================== */
+export function AdminBrandsTab({ showToast }: { showToast: (m: string) => void }) {
+  const [brands, setBrands] = useState<AdminBrand[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    name_fa: "",
+    slug: "",
+    logo_url: "",
+    website_url: "",
+    description_fa: "",
+  });
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/brands");
+    if (res.ok) {
+      const d = await res.json();
+      setBrands(d.brands || []);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setForm({ name_fa: "", slug: "", logo_url: "", website_url: "", description_fa: "" });
+  };
+
+  const startEdit = (b: AdminBrand) => {
+    setEditingId(b.id);
+    setForm({
+      name_fa: b.name_fa || "",
+      slug: b.slug || "",
+      logo_url: b.logo_url || "",
+      website_url: b.website_url || "",
+      description_fa: b.description_fa || "",
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/brands", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
+      });
+      const d = await res.json();
+      if (res.ok) {
+        showToast(editingId ? `برند «${form.name_fa}» بروزرسانی شد` : `برند «${form.name_fa}» اضافه شد`);
+        resetForm();
+        load();
+      } else {
+        showToast(d.error || "خطا در ذخیره برند");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (b: AdminBrand) => {
+    const res = await fetch(`/api/admin/brands?id=${b.id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast(`برند «${b.name_fa}» حذف شد`);
+      if (editingId === b.id) resetForm();
+      load();
+    } else {
+      const d = await res.json();
+      showToast(d.error || "خطا در حذف برند");
+    }
+  };
+
+  const LOGO_PRESETS = [
+    { label: "شکلات", url: "/images/stitch/prod_chocolate.jpg" },
+    { label: "ظروف پلاستیکی", url: "/images/stitch/prod_containers.jpg" },
+    { label: "قالب سیلیکونی", url: "/images/stitch/prod_molds.jpg" },
+    { label: "ماسوره و ابزار", url: "/images/stitch/prod_nozzles.jpg" },
+    { label: "آرد و مواد اولیه", url: "/images/stitch/prod_almond_flour.jpg" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-dk-border rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-base font-extrabold text-dk-main flex items-center gap-2">
+              <Award className="w-5 h-5 text-brand-primary" />
+              مدیریت محبوب‌ترین برندها (صفحه اصلی و صفحه اختصاصی هر برند)
+            </h1>
+            <p className="text-xs text-dk-muted mt-0.5">
+              هر برند در نوار «محبوب‌ترین برندها» در صفحه اصلی نمایش داده شده و صفحه اختصاصی <code className="font-mono">/brand/[slug]</code> به همراه محصولات آن برند را می‌سازد.
+            </p>
+          </div>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-dk-surface text-dk-body hover:text-dk-main"
+            >
+              انصراف از ویرایش
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+          <div className="md:col-span-4">
+            <label className="block font-bold text-dk-main mb-1">نام برند *</label>
+            <input
+              required
+              value={form.name_fa}
+              onChange={(e) => setForm({ ...form, name_fa: e.target.value })}
+              placeholder="مثلاً: کارات (Carat)"
+              className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none focus:border-brand-primary"
+            />
+          </div>
+          <div className="md:col-span-4">
+            <label className="block font-bold text-dk-main mb-1">شناسه آدرس انگلیسی (Slug)</label>
+            <input
+              dir="ltr"
+              disabled={editingId !== null}
+              value={form.slug}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              placeholder="مثلاً: carat (خالی = ساخت خودکار)"
+              className="w-full border border-dk-border rounded-xl px-3 py-2 text-left font-mono outline-none focus:border-brand-primary disabled:bg-dk-bg"
+            />
+          </div>
+          <div className="md:col-span-4">
+            <label className="block font-bold text-dk-main mb-1">لینک وب‌سایت یا کاتالوگ (اختیاری)</label>
+            <input
+              dir="ltr"
+              value={form.website_url}
+              onChange={(e) => setForm({ ...form, website_url: e.target.value })}
+              placeholder="https://..."
+              className="w-full border border-dk-border rounded-xl px-3 py-2 text-left font-mono outline-none focus:border-brand-primary"
+            />
+          </div>
+          <div className="md:col-span-6">
+            <label className="block font-bold text-dk-main mb-1">آدرس تصویر / لوگوی برند</label>
+            <input
+              dir="ltr"
+              value={form.logo_url}
+              onChange={(e) => setForm({ ...form, logo_url: e.target.value })}
+              placeholder="/images/stitch/prod_chocolate.jpg یا لینک مستقیم لوگو"
+              className="w-full border border-dk-border rounded-xl px-3 py-2 text-left font-mono outline-none focus:border-brand-primary"
+            />
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {LOGO_PRESETS.map((p) => (
+                <button
+                  key={p.url}
+                  type="button"
+                  onClick={() => setForm({ ...form, logo_url: p.url })}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-dk-surface text-dk-body hover:bg-brand-primary/10 hover:text-brand-primary"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="md:col-span-6">
+            <label className="block font-bold text-dk-main mb-1">توضیح کوتاه برند (نمایش در صفحه اختصاصی برند)</label>
+            <textarea
+              rows={2}
+              value={form.description_fa}
+              onChange={(e) => setForm({ ...form, description_fa: e.target.value })}
+              placeholder="معرفی کیفیت، اصالت و محصولات اصلی این برند..."
+              className="w-full border border-dk-border rounded-xl px-3 py-2 outline-none focus:border-brand-primary"
+            />
+          </div>
+          <div className="md:col-span-12 flex items-center justify-end gap-2">
+            <button
+              disabled={saving}
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-primary text-white font-bold hover:bg-brand-primaryDark disabled:opacity-60"
+            >
+              {editingId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              {saving ? "در حال ذخیره..." : editingId ? "ذخیره تغییرات برند" : "افزودن برند جدید"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Brands Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {brands.map((b) => (
+          <div
+            key={b.id}
+            className="bg-white border border-dk-border rounded-2xl p-4 flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-16 h-16 rounded-xl bg-dk-bg border border-dk-borderLight overflow-hidden shrink-0 flex items-center justify-center">
+                {b.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={b.logo_url} alt={b.name_fa} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="font-black text-brand-primary text-lg">{b.name_fa.slice(0, 2)}</span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-sm text-dk-main truncate">{b.name_fa}</div>
+                <div className="text-[11px] font-mono text-dk-muted truncate" dir="ltr">
+                  /brand/{b.slug}
+                </div>
+                {b.description_fa && (
+                  <p className="text-[11px] text-dk-body line-clamp-2 mt-1 leading-5">
+                    {b.description_fa}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-dk-borderLight text-xs">
+              <a
+                href={`/brand/${b.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-brand-primary hover:underline"
+              >
+                صفحه برند <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => startEdit(b)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dk-surface text-dk-main font-bold hover:bg-dk-border/60"
+                >
+                  <Pencil className="w-3 h-3" /> ویرایش
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(b)}
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                  title="حذف برند"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ==================== 7. SITE SETTINGS, PHONES, NESHAN/BALE & SECTION TOGGLES ==================== */
 export function AdminSettingsTab({
   initialCompany,
+  categories = [],
   showToast,
   onSaved,
 }: {
   initialCompany: Record<string, unknown>;
+  categories?: Array<{ id: number; slug: string; name_fa: string; parent_id: number | null }>;
   showToast: (m: string) => void;
   onSaved: () => void;
 }) {
   const phonesInit = Array.isArray(initialCompany?.phones)
     ? (initialCompany.phones as string[]).join(" , ")
-    : "021-55667788 , 021-55667799 , 09123456789";
+    : "041-35567788 , 021-55667788 , 09143125678";
 
   const [form, setForm] = useState({
     brand_fa: String(initialCompany?.brand_fa ?? "گسترش پلاستیک"),
     phonesText: phonesInit,
-    sales_phone: String(initialCompany?.sales_phone ?? "09123456789"),
+    sales_phone: String(initialCompany?.sales_phone ?? "09143125678"),
     support_hours_fa: String(initialCompany?.support_hours_fa ?? "شنبه تا پنجشنبه ساعت ۹ الی ۲۰"),
     address_fa: String(initialCompany?.address_fa ?? ""),
-    neshan_lat: String(initialCompany?.neshan_lat ?? "35.6762"),
-    neshan_lng: String(initialCompany?.neshan_lng ?? "51.4188"),
-    neshan_url: String(initialCompany?.neshan_url ?? "https://nshn.ir/?lat=35.6762&lng=51.4188"),
+    neshan_lat: String(initialCompany?.neshan_lat ?? "38.0792"),
+    neshan_lng: String(initialCompany?.neshan_lng ?? "46.2887"),
+    neshan_url: String(initialCompany?.neshan_url ?? "https://nshn.ir/?lat=38.0792&lng=46.2887"),
     bale_channel_url: String(initialCompany?.bale_channel_url ?? "https://ble.ir/gostareshplastic"),
     second_language: String(initialCompany?.second_language ?? "tr"),
+    announcement_enabled: Boolean(initialCompany?.announcement_enabled ?? false),
+    announcement_link: String(initialCompany?.announcement_link ?? ""),
     announcement_fa: String(initialCompany?.announcement_fa ?? ""),
     announcement_tr: String(initialCompany?.announcement_tr ?? ""),
     announcement_en: String(initialCompany?.announcement_en ?? ""),
+    amazing_section_enabled: Boolean(initialCompany?.amazing_section_enabled ?? true),
+    amazing_source: String(initialCompany?.amazing_source ?? "discounted"),
     about_fa: String(initialCompany?.about_fa ?? ""),
     about_tr: String(initialCompany?.about_tr ?? ""),
     about_en: String(initialCompany?.about_en ?? ""),
@@ -891,14 +1150,18 @@ export function AdminSettingsTab({
         sales_phone: form.sales_phone,
         support_hours_fa: form.support_hours_fa,
         address_fa: form.address_fa,
-        neshan_lat: Number(form.neshan_lat) || 35.6762,
-        neshan_lng: Number(form.neshan_lng) || 51.4188,
+        neshan_lat: Number(form.neshan_lat) || 38.0792,
+        neshan_lng: Number(form.neshan_lng) || 46.2887,
         neshan_url: form.neshan_url,
         bale_channel_url: form.bale_channel_url,
         second_language: form.second_language,
+        announcement_enabled: form.announcement_enabled,
+        announcement_link: form.announcement_link.trim(),
         announcement_fa: form.announcement_fa,
         announcement_tr: form.announcement_tr,
         announcement_en: form.announcement_en,
+        amazing_section_enabled: form.amazing_section_enabled,
+        amazing_source: form.amazing_source,
         about_fa: form.about_fa,
         about_tr: form.about_tr,
         about_en: form.about_en,
@@ -911,7 +1174,7 @@ export function AdminSettingsTab({
         body: JSON.stringify({ key: "company_info", value: merged }),
       });
       if (res.ok) {
-        showToast("تنظیمات سایت، شماره‌ها، توضیحات و نقشه نشان/بله با موفقیت ذخیره شد");
+        showToast("تنظیمات سایت، کنترل بخش‌های صفحه اصلی، شماره‌ها و نقشه ذخیره شد");
         onSaved();
       } else {
         const d = await res.json();
@@ -922,16 +1185,18 @@ export function AdminSettingsTab({
     }
   };
 
+  const parentCategories = categories.filter((c) => !c.parent_id);
+
   return (
     <form onSubmit={handleSave} className="bg-white border border-dk-border rounded-2xl p-5 space-y-5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dk-borderLight pb-3">
         <div>
           <h1 className="text-base font-extrabold text-dk-main flex items-center gap-2">
             <Settings className="w-5 h-5 text-brand-primary" />
-            تنظیمات سایت، شماره‌های تماس، توضیحات و موقعیت نشان / بله
+            تنظیمات سایت، کنترل نوار اعلان و پیشنهاد شگفت‌انگیز
           </h1>
           <p className="text-dk-muted mt-0.5">
-            هر تغییری در این بخش بلافاصله در هدر، فوتر، صفحه تماس و بنر بالای فروشگاه اعمال می‌شود
+            هر تغییری در این بخش بلافاصله در هدر، صفحه اصلی، فوتر و دکمه شناور تماس اعمال می‌شود
           </p>
         </div>
         <button
@@ -944,9 +1209,92 @@ export function AdminSettingsTab({
         </button>
       </div>
 
+      {/* Homepage & Header Visibility Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Top Announcement Bar Control */}
+        <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-extrabold text-sm text-brand-espresso flex items-center gap-1.5">
+              <Megaphone className="w-4 h-4 text-brand-primary" />
+              نوار اعلان / جشنواره بالای سایت
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={form.announcement_enabled}
+                onChange={(e) => setForm({ ...form, announcement_enabled: e.target.checked })}
+                className="w-4 h-4 accent-brand-primary"
+              />
+              <span className={`font-extrabold ${form.announcement_enabled ? "text-emerald-700" : "text-dk-muted"}`}>
+                {form.announcement_enabled ? "روشن (نمایش در هدر)" : "خاموش (مخفی)"}
+              </span>
+            </label>
+          </div>
+          <div>
+            <label className="block font-bold text-dk-main mb-1">متن اطلاعیه بالای سایت (فارسی)</label>
+            <input
+              value={form.announcement_fa}
+              onChange={(e) => setForm({ ...form, announcement_fa: e.target.value })}
+              placeholder="مثلاً: جشنواره ویژه لوازم قنادی یلدا تا ۲۵٪ تخفیف!"
+              className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-dk-main mb-1">لینک مقصد نوار اعلان (اختیاری — در صورت پر بودن قابل کلیک می‌شود)</label>
+            <input
+              dir="ltr"
+              value={form.announcement_link}
+              onChange={(e) => setForm({ ...form, announcement_link: e.target.value })}
+              placeholder="/products?amazing=1 یا https://..."
+              className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white text-left font-mono"
+            />
+          </div>
+        </div>
+
+        {/* Amazing Offers Section Control */}
+        <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-extrabold text-sm text-brand-espresso flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-brand-primary" />
+              بخش «پیشنهاد شگفت‌انگیز» صفحه اصلی
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={form.amazing_section_enabled}
+                onChange={(e) => setForm({ ...form, amazing_section_enabled: e.target.checked })}
+                className="w-4 h-4 accent-brand-primary"
+              />
+              <span className={`font-extrabold ${form.amazing_section_enabled ? "text-emerald-700" : "text-dk-muted"}`}>
+                {form.amazing_section_enabled ? "روشن (نمایش در صفحه اصلی)" : "خاموش (مخفی)"}
+              </span>
+            </label>
+          </div>
+          <div>
+            <label className="block font-bold text-dk-main mb-1">منبع کالاهای شگفت‌انگیز</label>
+            <select
+              value={form.amazing_source}
+              onChange={(e) => setForm({ ...form, amazing_source: e.target.value })}
+              className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white font-bold"
+            >
+              <option value="discounted">فقط کالاهای دارای تخفیف فعال (پیشنهادی)</option>
+              <option value="amazing">فقط کالاهای تیک‌خورده «شگفت‌انگیز»</option>
+              {parentCategories.map((c) => (
+                <option key={c.id} value={c.slug}>
+                  دسته‌بندی خاص: {c.name_fa}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-[11px] text-dk-muted leading-5">
+            در حالت «فقط کالاهای دارای تخفیف فعال»، کالاهای با قیمت خط‌خورده به‌صورت خودکار با درصد تخفیف نمایش داده می‌شوند و هیچ کالای بدون تخفیفی وارد این نوار نمی‌شود.
+          </p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block font-bold text-dk-main mb-1">شماره‌های تماس شرکت (جداشده با ویرگول)</label>
+          <label className="block font-bold text-dk-main mb-1">شماره‌های تماس شرکت (جداشده با ویرگول — شماره اول روی دکمه شناور تماس)</label>
           <input
             dir="ltr"
             value={form.phonesText}
@@ -961,8 +1309,8 @@ export function AdminSettingsTab({
             onChange={(e) => setForm({ ...form, second_language: e.target.value })}
             className="w-full border border-dk-border rounded-xl px-3 py-2 bg-white font-bold"
           >
-            <option value="tr">ترکی استانبولی + فارسی (و انگلیسی)</option>
-            <option value="en">انگلیسی + فارسی (و ترکی)</option>
+            <option value="tr">ترکی (Türkçe) + فارسی</option>
+            <option value="en">انگلیسی + فارسی</option>
           </select>
         </div>
         <div className="md:col-span-2">
@@ -1007,14 +1355,6 @@ export function AdminSettingsTab({
           <input
             value={form.card_to_card_owner}
             onChange={(e) => setForm({ ...form, card_to_card_owner: e.target.value })}
-            className="w-full border border-dk-border rounded-xl px-3 py-2"
-          />
-        </div>
-        <div className="md:col-span-2">
-          <label className="block font-bold text-dk-main mb-1">متن نوار اطلاع‌رسانی بالای سایت (فارسی)</label>
-          <input
-            value={form.announcement_fa}
-            onChange={(e) => setForm({ ...form, announcement_fa: e.target.value })}
             className="w-full border border-dk-border rounded-xl px-3 py-2"
           />
         </div>
