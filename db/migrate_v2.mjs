@@ -121,7 +121,7 @@ async function main() {
     }
 
     // 5. Update site_settings.company_info with new toggle controls (announcement OFF by default!)
-    const curSet = await client.query<{ value_json: Record<string, unknown> }>(
+    const curSet = await client.query(
       `SELECT value_json FROM site_settings WHERE key = 'company_info'`
     );
     if (curSet.rows[0]?.value_json) {
